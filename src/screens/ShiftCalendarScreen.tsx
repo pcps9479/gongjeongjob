@@ -11,6 +11,7 @@ import {
   addDays,
   dayTone,
   fullDateKo,
+  monthDay,
   monthMatrix,
   monthTitle,
   parseISO,
@@ -231,7 +232,10 @@ export function ShiftCalendarScreen() {
           <Text style={styles.reverseHint}>
             {sessionUserId
               ? openCount
-                ? `${myAvailableDates.slice(0, 3).join(', ')}${myAvailableDates.length > 3 ? ' 외' : ''} 공개 중 · '기술자 찾기'에 빈 날짜 배지가 붙어 바로 섭외 요청을 받습니다.`
+                ? `${myAvailableDates
+                    .slice(0, 3)
+                    .map((date) => (date === today ? '오늘' : monthDay(date)))
+                    .join(', ')}${myAvailableDates.length > 3 ? ' 외' : ''} 공개 중 · '기술자 찾기'에 빈 날짜 배지가 붙어 바로 섭외 요청을 받습니다.`
                 : '빈 날짜를 켜면 기술자 찾기 카드에 12/10 가능 배지가 붙어 발주처가 바로 섭외할 수 있어요.'
               : '로그인하면 빈 날짜를 공개하고 발주처 섭외 요청을 받을 수 있어요.'}
           </Text>
