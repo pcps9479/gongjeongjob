@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Sheet } from '../components/Sheet';
 import { Badge, Button, Chip } from '../components/ui';
+import { ContentModerationSheet } from '../components/ContentModerationSheet';
 import { getTrade } from '../data/trades';
 import { useApp } from '../store/AppStore';
 import { color, font, radius, space } from '../theme';
@@ -29,6 +30,7 @@ export function MarketDetailSheet({ listing, onClose }: { listing: MarketListing
   const [panelOpen, setPanelOpen] = useState(false);
   const [requested, setRequested] = useState(false);
   const [message, setMessage] = useState('');
+  const [moderateOpen, setModerateOpen] = useState(false);
 
   const buyerName = account?.role === 'contractor' ? account.businessName || account.name : profile.name;
 
@@ -67,7 +69,15 @@ export function MarketDetailSheet({ listing, onClose }: { listing: MarketListing
       {listing ? (
         <>
           <View style={styles.thumb}>
-            <Ionicons name={MARKET_ICON[listing.category]} size={34} color="rgba(255,255,255,0.9)" />
+            {listing.imageUrls && listing.imageUrls.length ? (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.photoRow}>
+                {listing.imageUrls.map((uri) => (
+                  <Image key={uri} source={{ uri }} style={styles.photo} />
+                ))}
+              </ScrollView>
+            ) : (
+              <Ionicons name={MARKET_ICON[listing.category]} size={34} color="rgba(255,255,255,0.9)" />
+            )}
             <View style={styles.thumbBadges}>
               <Badge label={listing.category} tone="navy" small />
               <Badge label={listing.trade} tone={getTrade(listing.trade).tone} small />
@@ -156,6 +166,24 @@ export function MarketDetailSheet({ listing, onClose }: { listing: MarketListing
               </Text>
             </View>
           )}
+
+          {!listing.isMine ? (
+            <Pressable
+              onPress={() => setModerateOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel="이 장터 글 신고·차단"
+              style={styles.moderateBtn}
+            >
+              <Ionicons name="alert-circle-outline" size={13} color={color.muted} />
+              <Text style={styles.moderateText}>이 글 신고 · 작성자 차단</Text>
+            </Pressable>
+          ) : null}
+
+          <ContentModerationSheet
+            visible={moderateOpen}
+            onClose={() => setModerateOpen(false)}
+            target={{ type: 'listing', id: listing.id, authorId: listing.authorId, name: listing.seller, isMine: listing.isMine }}
+          />
         </>
       ) : null}
     </Sheet>
@@ -172,6 +200,18 @@ const styles = StyleSheet.create({
     padding: space.x3,
   },
   thumbBadges: { position: 'absolute', top: 10, left: 10, flexDirection: 'row', gap: 4 },
+  photoRow: { gap: 6, alignItems: 'center' },
+  photo: { width: 190, height: 100, borderRadius: radius.md, backgroundColor: color.brandSoft },
+  moderateBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 8,
+    borderTopWidth: 1,
+    borderTopColor: color.line,
+  },
+  moderateText: { fontSize: 10.5, fontWeight: '700', color: color.muted },
   thumbStatus: { position: 'absolute', top: 10, right: 10 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   title: { flex: 1, ...font.h2, fontSize: 18, color: color.ink, lineHeight: 25 },

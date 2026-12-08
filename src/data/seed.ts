@@ -7,8 +7,8 @@ const d = (offset: number) => addDays(base, offset);
 const yday = addDays(base, -1);
 
 export const seedProfile: TechnicianProfile = {
-  name: '차승민',
-  handle: '@chaseungmin5',
+  name: '김현우',
+  handle: '@hyunwoo_tile',
   grade: '기공',
   years: 9,
   regions: ['서울', '경기', '인천'],

@@ -1,15 +1,19 @@
+import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Sheet } from '../components/Sheet';
 import { Button, Chip, FieldLabel } from '../components/ui';
 import { MARKET_CATEGORIES } from '../data/community';
 import { TRADE_KEYS } from '../data/trades';
 import { useApp } from '../store/AppStore';
-import { color, space } from '../theme';
+import { color, radius, space } from '../theme';
 import { MarketCategory, Region, TradeKind } from '../types';
 import { comma } from '../utils/format';
 
 const REGIONS: Region[] = ['서울', '경기', '인천', '부산', '대전', '대구', '광주', '울산', '세종', '강원', '충북', '충남', '전북', '전남', '경북', '경남', '제주'];
+
+const MAX_PHOTOS = 3;
 
 export function MarketComposeSheet({
   visible,
@@ -20,7 +24,7 @@ export function MarketComposeSheet({
   onClose: () => void;
   initialTrade?: TradeKind;
 }) {
-  const { addMarketListing, guest, showToast } = useApp();
+  const { addMarketListing, guest, showToast, uploadPhoto } = useApp();
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<MarketCategory>('전동공구');
   const [trade, setTrade] = useState<TradeKind>(initialTrade);
@@ -29,8 +33,33 @@ export function MarketComposeSheet({
   const [price, setPrice] = useState('');
   const [negotiable, setNegotiable] = useState(true);
   const [description, setDescription] = useState('');
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
 
-  const submit = () => {
+  const pickPhotos = async () => {
+    if (guest) {
+      showToast('둘러보기 중에는 사진을 올릴 수 없어요. 로그인 후 이용해 주세요.');
+      return;
+    }
+    if (Platform.OS !== 'web') {
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        showToast('사진 접근 권한을 허용해야 사진을 올릴 수 있어요.');
+        return;
+      }
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsMultipleSelection: true,
+      selectionLimit: MAX_PHOTOS - photos.length,
+      quality: 0.7,
+    });
+    if (result.canceled) return;
+    const picked = result.assets.map((asset) => asset.uri).filter(Boolean);
+    setPhotos((prev) => [...prev, ...picked].slice(0, MAX_PHOTOS));
+  };
+
+  const submit = async () => {
     if (guest) {
       showToast('둘러보기 중에는 장터에 글을 올릴 수 없어요. 로그인 후 이용해 주세요.');
       return;
@@ -48,7 +77,16 @@ export function MarketComposeSheet({
       showToast('물건 상태와 거래 방법을 5자 이상 적어주세요.');
       return;
     }
-    addMarketListing({
+    setSaving(true);
+    let imageUrls: string[] = [];
+    try {
+      imageUrls = await Promise.all(photos.map((uri) => uploadPhoto(uri)));
+    } catch (error) {
+      showToast(`사진 업로드에 실패했어요: ${(error as Error).message}`);
+      setSaving(false);
+      return;
+    }
+    const saved = await addMarketListing({
       title,
       category,
       trade,
@@ -58,11 +96,15 @@ export function MarketComposeSheet({
       negotiable,
       description,
       status: '판매중',
+      imageUrls,
     });
+    setSaving(false);
+    if (!saved) return;
     setTitle('');
     setDistrict('');
     setPrice('');
     setDescription('');
+    setPhotos([]);
     onClose();
     showToast('장터에 물건을 올렸어요. 목록 최상단에 노출됩니다.');
   };
@@ -73,7 +115,7 @@ export function MarketComposeSheet({
       onClose={onClose}
       title="공구·자재 장터에 올리기"
       subtitle="중고 전동공구와 남은 자재를 공정·지역으로 연결해 직거래해요"
-      footer={<Button label="장터에 올리기" icon="pricetag" onPress={submit} />}
+      footer={<Button label={saving ? '올리는 중…' : '장터에 올리기'} icon="pricetag" onPress={submit} />}
     >
       <View style={{ gap: 5 }}>
         <FieldLabel label="물건 이름" required />
@@ -149,6 +191,37 @@ export function MarketComposeSheet({
           maxLength={600}
         />
       </View>
+
+      <View style={{ gap: 6 }}>
+        <FieldLabel label="사진" hint={`${photos.length}/${MAX_PHOTOS} · 실제 사진이 상세에 표시됩니다`} />
+        <View style={styles.wrapRow}>
+          {photos.map((uri, index) => (
+            <View key={`${uri}-${index}`} style={styles.thumbWrap}>
+              <Image source={{ uri }} style={styles.thumb} />
+              <Pressable
+                onPress={() => setPhotos((prev) => prev.filter((_, i) => i !== index))}
+                accessibilityRole="button"
+                accessibilityLabel="사진 삭제"
+                style={styles.thumbRemove}
+              >
+                <Ionicons name="close" size={11} color="#FFFFFF" />
+              </Pressable>
+            </View>
+          ))}
+          {photos.length < MAX_PHOTOS ? (
+            <Pressable
+              onPress={pickPhotos}
+              accessibilityRole="button"
+              accessibilityLabel="사진 선택"
+              testID="market-pick-photo"
+              style={styles.addPhoto}
+            >
+              <Ionicons name="camera-outline" size={18} color={color.inkSoft} />
+              <Text style={styles.addPhotoText}>사진 추가</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
     </Sheet>
   );
 }
@@ -168,4 +241,30 @@ const styles = StyleSheet.create({
     color: color.ink,
   },
   textarea: { minHeight: 100, lineHeight: 20 },
+  thumbWrap: { width: 72, height: 72 },
+  thumb: { width: 72, height: 72, borderRadius: radius.sm, backgroundColor: color.surfaceSunken },
+  thumbRemove: {
+    position: 'absolute',
+    top: -5,
+    right: -5,
+    width: 19,
+    height: 19,
+    borderRadius: 10,
+    backgroundColor: 'rgba(13,22,38,0.82)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addPhoto: {
+    width: 72,
+    height: 72,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: color.lineStrong,
+    backgroundColor: color.surfaceAlt,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 3,
+  },
+  addPhotoText: { fontSize: 9.5, fontWeight: '700', color: color.inkSoft },
 });

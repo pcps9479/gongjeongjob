@@ -1,0 +1,15 @@
+drop policy if exists market_select on public.market_items;
+create policy market_select on public.market_items for select using (true);
+drop policy if exists market_insert on public.market_items;
+create policy market_insert on public.market_items for insert to authenticated with check (auth.uid() = author_id);
+drop policy if exists market_update on public.market_items;
+create policy market_update on public.market_items for update to authenticated using (auth.uid() = author_id) with check (auth.uid() = author_id);
+drop policy if exists market_delete on public.market_items;
+create policy market_delete on public.market_items for delete to authenticated using (auth.uid() = author_id);
+drop policy if exists calendar_select on public.calendar_entries;
+create policy calendar_select on public.calendar_entries for select to authenticated using (auth.uid() = user_id);
+drop policy if exists calendar_insert on public.calendar_entries;
+create policy calendar_insert on public.calendar_entries for insert to authenticated with check (auth.uid() = user_id);
+drop policy if exists calendar_update on public.calendar_entries;
+create policy calendar_update on public.calendar_entries for update to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists calendar_delete on public.calendar_entries;

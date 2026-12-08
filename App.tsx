@@ -199,9 +199,6 @@ function Root() {
             <Ionicons name="layers" size={15} color="#FFFFFF" />
           </View>
           <Text style={styles.brand}>공정잡</Text>
-          <View style={styles.betaTag}>
-            <Text style={styles.betaText}>PROTO</Text>
-          </View>
           {guest ? (
             <View style={styles.guestTag}>
               <Text style={styles.guestTagText}>둘러보기</Text>

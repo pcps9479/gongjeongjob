@@ -16,12 +16,14 @@ export function JobDetailSheet({
   onClose,
   onToggleApply,
   onReport,
+  onBlock,
 }: {
   job: JobPost | null;
   applied: boolean;
   onClose: () => void;
   onToggleApply: () => void;
   onReport?: () => void;
+  onBlock?: () => void;
 }) {
   const today = todayISO();
   const trade = job ? getTrade(job.trade) : null;
@@ -242,6 +244,13 @@ export function JobDetailSheet({
             </Pressable>
           ) : null}
 
+          {onBlock && !job.isMine ? (
+            <Pressable onPress={onBlock} accessibilityRole="button" accessibilityLabel="공고 작성자 차단" style={styles.blockBtn}>
+              <Ionicons name="person-remove-outline" size={13} color={color.muted} />
+              <Text style={styles.blockText}>이 공고 작성자 차단하기</Text>
+            </Pressable>
+          ) : null}
+
           <Divider />
           <Text style={styles.registered}>등록 {job.createdAt.replace('T', ' ').slice(0, 16)}</Text>
         </>
@@ -362,6 +371,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   reportTitle: { fontSize: 12.5, fontWeight: '800', color: color.ink },
+  blockBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingVertical: 8 },
+  blockText: { fontSize: 10.5, fontWeight: '700', color: color.muted },
   reportSub: { fontSize: 10, fontWeight: '600', color: color.muted, marginTop: 1 },
   appliedBanner: {
     flexDirection: 'row',

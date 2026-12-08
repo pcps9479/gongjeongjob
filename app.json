@@ -2,7 +2,7 @@
   "expo": {
     "name": "공정잡",
     "slug": "tile-job-app",
-    "version": "1.5.0",
+    "version": "1.6.0",
     "orientation": "portrait",
     "scheme": "gongjeongjob",
     "userInterfaceStyle": "light",
@@ -10,13 +10,13 @@
     "icon": "./assets/icon.png",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.tilejob.app",
+      "bundleIdentifier": "com.gongjeongjob.app",
       "infoPlist": {
         "CFBundleDisplayName": "공정잡"
       }
     },
     "android": {
-      "package": "com.tilejob.app",
+      "package": "com.gongjeongjob.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#16233A"
@@ -38,6 +38,12 @@
           "imageWidth": 220,
           "resizeMode": "contain",
           "backgroundColor": "#16233A"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "공정잡에서 시공 사진과 장터 물건 사진을 올리려면 사진 접근 권한이 필요합니다."
         }
       ]
     ],

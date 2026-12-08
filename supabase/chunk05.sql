@@ -1,0 +1,16 @@
+create policy profiles_delete on public.profiles for delete to authenticated using (auth.uid() = id);
+drop policy if exists jobs_select on public.jobs;
+create policy jobs_select on public.jobs for select using (true);
+drop policy if exists jobs_insert on public.jobs;
+create policy jobs_insert on public.jobs for insert to authenticated with check (auth.uid() = author_id);
+drop policy if exists jobs_update on public.jobs;
+create policy jobs_update on public.jobs for update to authenticated using (auth.uid() = author_id) with check (auth.uid() = author_id);
+drop policy if exists jobs_delete on public.jobs;
+create policy jobs_delete on public.jobs for delete to authenticated using (auth.uid() = author_id);
+drop policy if exists technicians_select on public.technicians;
+create policy technicians_select on public.technicians for select using (true);
+drop policy if exists technicians_insert on public.technicians;
+create policy technicians_insert on public.technicians for insert to authenticated with check (auth.uid() = author_id);
+drop policy if exists technicians_update on public.technicians;
+create policy technicians_update on public.technicians for update to authenticated using (auth.uid() = author_id) with check (auth.uid() = author_id);
+drop policy if exists technicians_delete on public.technicians;

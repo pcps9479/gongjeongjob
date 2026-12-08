@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { OptionSheet } from '../components/OptionSheet';
 import { Badge } from '../components/ui';
+import { ContentModerationSheet, ModerateTarget } from '../components/ContentModerationSheet';
 import { COMMUNITY_CATEGORIES, MARKET_STATUSES } from '../data/community';
 import { getTrade, TRADES } from '../data/trades';
 import { useApp } from '../store/AppStore';
@@ -92,7 +93,7 @@ function FilterPill({ label, active, onPress }: { label: string; active?: boolea
   );
 }
 
-function CommunityCard({ post, onPress }: { post: CommunityPost; onPress: () => void }) {
+function CommunityCard({ post, onPress, onModerate }: { post: CommunityPost; onPress: () => void; onModerate: () => void }) {
   return (
     <Pressable
       onPress={onPress}
@@ -106,6 +107,16 @@ function CommunityCard({ post, onPress }: { post: CommunityPost; onPress: () => 
         {post.isMine ? <Badge label="내 글" tone="purple" small /> : null}
         <View style={{ flex: 1 }} />
         <Text style={styles.time}>{relativeTimeKo(post.createdAt)}</Text>
+        <Pressable
+          onPress={onModerate}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel={`${post.title} 신고·차단`}
+          testID={`post-moderate-${post.id}`}
+          style={styles.menuBtn}
+        >
+          <Ionicons name="ellipsis-horizontal" size={14} color={color.muted} />
+        </Pressable>
       </View>
       <Text style={styles.postTitle} numberOfLines={2}>
         {post.title}
@@ -130,7 +141,7 @@ function CommunityCard({ post, onPress }: { post: CommunityPost; onPress: () => 
   );
 }
 
-function MarketCard({ listing, onPress }: { listing: MarketListing; onPress: () => void }) {
+function MarketCard({ listing, onPress, onModerate }: { listing: MarketListing; onPress: () => void; onModerate: () => void }) {
   return (
     <Pressable
       onPress={onPress}
@@ -166,6 +177,15 @@ function MarketCard({ listing, onPress }: { listing: MarketListing; onPress: () 
           <Text style={styles.marketSeller} numberOfLines={1}>
             {listing.seller} · {relativeTimeKo(listing.createdAt)}
           </Text>
+          <Pressable
+            onPress={onModerate}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel={`${listing.title} 신고·차단`}
+            style={styles.menuBtn}
+          >
+            <Ionicons name="ellipsis-horizontal" size={14} color={color.muted} />
+          </Pressable>
           <Ionicons name="chevron-forward" size={13} color={color.lineStrong} />
         </View>
       </View>
@@ -195,6 +215,7 @@ export function CommunityScreen({
   const [selectedListingId, setSelectedListingId] = useState<string | null>(null);
   const [communityCompose, setCommunityCompose] = useState(false);
   const [marketCompose, setMarketCompose] = useState(false);
+  const [moderateTarget, setModerateTarget] = useState<ModerateTarget | null>(null);
 
   useEffect(() => {
     if (!composeRequest) return;
@@ -308,7 +329,20 @@ export function CommunityScreen({
             ) : (
               <View style={styles.list}>
                 {filteredPosts.map((post) => (
-                  <CommunityCard key={post.id} post={post} onPress={() => setSelectedPostId(post.id)} />
+                  <CommunityCard
+                    key={post.id}
+                    post={post}
+                    onPress={() => setSelectedPostId(post.id)}
+                    onModerate={() =>
+                      setModerateTarget({
+                        type: 'post',
+                        id: post.id,
+                        authorId: post.authorId,
+                        name: post.author,
+                        isMine: post.isMine,
+                      })
+                    }
+                  />
                 ))}
               </View>
             )}
@@ -393,7 +427,20 @@ export function CommunityScreen({
             ) : (
               <View style={styles.list}>
                 {filteredListings.map((listing) => (
-                  <MarketCard key={listing.id} listing={listing} onPress={() => setSelectedListingId(listing.id)} />
+                  <MarketCard
+                    key={listing.id}
+                    listing={listing}
+                    onPress={() => setSelectedListingId(listing.id)}
+                    onModerate={() =>
+                      setModerateTarget({
+                        type: 'listing',
+                        id: listing.id,
+                        authorId: listing.authorId,
+                        name: listing.seller,
+                        isMine: listing.isMine,
+                      })
+                    }
+                  />
                 ))}
               </View>
             )}
@@ -493,11 +540,17 @@ export function CommunityScreen({
         onClose={() => setMarketCompose(false)}
         initialTrade={marketTrade === '전체' ? '타일' : marketTrade}
       />
+      <ContentModerationSheet
+        visible={!!moderateTarget}
+        onClose={() => setModerateTarget(null)}
+        target={moderateTarget}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  menuBtn: { paddingHorizontal: 4, paddingVertical: 2, borderRadius: 6 },
   content: { paddingHorizontal: space.x4, paddingBottom: 130, gap: space.x3 },
 
   segment: {

@@ -1,0 +1,15 @@
+alter table public.community_posts enable row level security;
+alter table public.community_comments enable row level security;
+alter table public.market_items enable row level security;
+alter table public.calendar_entries enable row level security;
+alter table public.reports enable row level security;
+alter table public.blocks enable row level security;
+create policy profiles_select on public.profiles for select using (true);
+create policy profiles_write on public.profiles for all to authenticated using (auth.uid() = id) with check (auth.uid() = id);
+create policy jobs_select on public.jobs for select using (true);
+create policy jobs_write on public.jobs for all to authenticated using (auth.uid() = author_id) with check (auth.uid() = author_id);
+create policy technicians_select on public.technicians for select using (true);
+create policy technicians_write on public.technicians for all to authenticated using (auth.uid() = author_id) with check (auth.uid() = author_id);
+create policy posts_select on public.community_posts for select using (true);
+create policy posts_write on public.community_posts for all to authenticated using (auth.uid() = author_id) with check (auth.uid() = author_id);
+create policy comments_select on public.community_comments for select using (true);

@@ -1,0 +1,12 @@
+create table if not exists public.reports (id uuid primary key default gen_random_uuid(), reporter_id uuid references auth.users(id) on delete cascade, target_type text, target_id text, target_author_id uuid, reason text, detail text, created_at timestamptz not null default now());
+create table if not exists public.blocks (id uuid primary key default gen_random_uuid(), blocker_id uuid not null references auth.users(id) on delete cascade, blocked_user_id uuid not null, created_at timestamptz not null default now(), unique (blocker_id, blocked_user_id));
+create index if not exists jobs_created_idx on public.jobs (created_at desc);
+create index if not exists technicians_created_idx on public.technicians (created_at desc);
+create index if not exists community_posts_created_idx on public.community_posts (created_at desc);
+create index if not exists community_comments_post_idx on public.community_comments (post_id, created_at);
+create index if not exists market_items_created_idx on public.market_items (created_at desc);
+create index if not exists calendar_entries_user_idx on public.calendar_entries (user_id, work_date);
+create index if not exists blocks_blocker_idx on public.blocks (blocker_id);
+alter table public.profiles enable row level security;
+alter table public.jobs enable row level security;
+alter table public.technicians enable row level security;

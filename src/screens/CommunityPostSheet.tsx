@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Sheet } from '../components/Sheet';
 import { Badge, Button } from '../components/ui';
+import { ContentModerationSheet } from '../components/ContentModerationSheet';
 import { getTrade } from '../data/trades';
 import { useApp } from '../store/AppStore';
 import { color, font, radius, space } from '../theme';
@@ -18,6 +19,7 @@ const CATEGORY_TONE = {
 export function CommunityPostSheet({ post, onClose }: { post: CommunityPost | null; onClose: () => void }) {
   const { togglePostLike, addPostComment, guest, showToast } = useApp();
   const [comment, setComment] = useState('');
+  const [moderateOpen, setModerateOpen] = useState(false);
 
   const submitComment = () => {
     if (!post) return;
@@ -50,6 +52,17 @@ export function CommunityPostSheet({ post, onClose }: { post: CommunityPost | nu
             {post.isMine ? <Badge label="내 글" tone="purple" small /> : null}
             <View style={{ flex: 1 }} />
             <Text style={styles.time}>{relativeTimeKo(post.createdAt)}</Text>
+            {!post.isMine ? (
+              <Pressable
+                onPress={() => setModerateOpen(true)}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="이 글 신고·차단"
+                style={styles.menuBtn}
+              >
+                <Ionicons name="ellipsis-horizontal" size={14} color={color.muted} />
+              </Pressable>
+            ) : null}
           </View>
 
           <Text style={styles.title}>{post.title}</Text>
@@ -111,6 +124,12 @@ export function CommunityPostSheet({ post, onClose }: { post: CommunityPost | nu
             />
             <Button label="등록" size="sm" onPress={submitComment} />
           </View>
+
+          <ContentModerationSheet
+            visible={moderateOpen}
+            onClose={() => setModerateOpen(false)}
+            target={{ type: 'post', id: post.id, authorId: post.authorId, name: post.author, isMine: post.isMine }}
+          />
         </>
       ) : null}
     </Sheet>
@@ -119,6 +138,7 @@ export function CommunityPostSheet({ post, onClose }: { post: CommunityPost | nu
 
 const styles = StyleSheet.create({
   headRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  menuBtn: { padding: 3 },
   time: { ...font.tiny, color: color.muted, fontWeight: '600' },
   title: { ...font.h2, fontSize: 18, color: color.ink, lineHeight: 25 },
   body: { ...font.body, fontSize: 13.5, lineHeight: 21, color: color.inkSoft, fontWeight: '500' },

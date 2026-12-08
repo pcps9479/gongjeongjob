@@ -163,6 +163,7 @@ export function JobsScreen({
     isWorkerRequested,
     requestWorkerContact,
     saveWorkerIntro,
+    blockUser,
   } = useApp();
   const today = todayISO();
 
@@ -672,6 +673,14 @@ export function JobsScreen({
         onClose={() => setSelectedId(null)}
         onToggleApply={handleApply}
         onReport={() => setReportOpen(true)}
+        onBlock={() => {
+          if (!selected?.authorId) {
+            showToast('작성자 계정을 찾을 수 없어 차단할 수 없어요.');
+            return;
+          }
+          blockUser(selected.authorId, selected.contractor);
+          setSelectedId(null);
+        }}
       />
 
       <WorkerDetailSheet

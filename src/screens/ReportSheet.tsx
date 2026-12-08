@@ -84,7 +84,7 @@ export function ReportSheet({
     onClose();
   };
 
-  const submit = () => {
+  const submit = async () => {
     if (!picked || !reason) {
       setError('신고 대상과 사유를 선택해 주세요.');
       return;
@@ -94,7 +94,7 @@ export function ReportSheet({
       return;
     }
     const selectedJob = contractorOptions.find((option) => option.key === pickedKey);
-    const item = submitReport({
+    const item = await submitReport({
       target,
       targetName: picked.name,
       reason,

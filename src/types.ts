@@ -73,6 +73,8 @@ export interface SiteConditions {
 
 export interface JobPost {
   id: string;
+  /** 작성자 계정 id (신고·차단 대상 식별용) */
+  authorId?: string;
   title: string;
   /** 모집 공정 */
   trade: TradeKind;
@@ -177,6 +179,7 @@ export type CommunityCategory = '시공 질문' | '현장 팁' | '체불·노쇼
 
 export interface CommunityComment {
   id: string;
+  authorId?: string;
   author: string;
   /** 예: '타일 기공 9년' */
   authorBadge?: string;
@@ -187,6 +190,7 @@ export interface CommunityComment {
 
 export interface CommunityPost {
   id: string;
+  authorId?: string;
   category: CommunityCategory;
   /** 공정 태그 */
   trade: TradeKind;
@@ -209,6 +213,9 @@ export type MarketCategory = '전동공구' | '타일·자재' | '마감재' | '
 
 export interface MarketListing {
   id: string;
+  authorId?: string;
+  /** Supabase Storage 에 업로드한 사진 URL */
+  imageUrls?: string[];
   title: string;
   category: MarketCategory;
   trade: TradeKind;
@@ -236,6 +243,8 @@ export type PhotoPattern = 'tile' | 'plank' | 'panel' | 'mosaic';
 
 export interface WorkerPhoto {
   id: string;
+  /** 실제 촬영·업로드 사진 URL (있으면 샘플 패턴 대신 표시) */
+  uri?: string;
   /** 시공 부위 (예: 욕실 벽체) */
   part: string;
   /** 한 줄 설명 */
@@ -247,6 +256,7 @@ export interface WorkerPhoto {
 /** 기술자가 올리는 구직 자기소개 */
 export interface WorkerIntro {
   id: string;
+  authorId?: string;
   name: string;
   /** 실명 대신 마스킹 표기 (섭외 확정 후 공개) */
   masked?: boolean;
@@ -267,6 +277,8 @@ export interface WorkerIntro {
   dayRate?: number;
   rating: number;
   deals: number;
+  /** 노쇼 이력 건수 */
+  noShowCount?: number;
   /** 이력 인증 */
   verified: boolean;
   photos: WorkerPhoto[];
@@ -284,7 +296,7 @@ export interface WorkerIntro {
 export type UserRole = 'technician' | 'contractor';
 
 /** 간편 로그인 수단 */
-export type AuthProvider = 'kakao' | 'naver' | 'apple' | 'phone';
+export type AuthProvider = 'email' | 'kakao' | 'naver' | 'google' | 'apple' | 'phone';
 
 export interface UserAccount {
   id: string;

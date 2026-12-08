@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { TermsKey, TermsSheet } from '../components/TermsSheet';
 import { Badge, Chip, Divider, SectionHeader, Stars } from '../components/ui';
 import { getTrade } from '../data/trades';
@@ -23,8 +23,10 @@ const TONE_BG: Record<PortfolioItem['tone'], string> = {
 };
 
 const PROVIDER_LABEL: Record<string, string> = {
+  email: '이메일',
   kakao: '카카오',
   naver: '네이버',
+  google: '구글',
   apple: 'Apple',
   phone: '휴대폰 번호',
 };
@@ -128,6 +130,9 @@ export function ProfileScreen({
     exitGuest,
     quietHours,
     setQuietHours,
+    blockedUsers,
+    unblockUser,
+    deleteAccount,
   } = useApp();
   const [editOpen, setEditOpen] = useState(false);
   const [businessEditOpen, setBusinessEditOpen] = useState(false);
@@ -138,6 +143,8 @@ export function ProfileScreen({
   const [adOpen, setAdOpen] = useState(false);
   const [logoutArmed, setLogoutArmed] = useState(false);
   const [switchArmed, setSwitchArmed] = useState(false);
+  const [deleteArmed, setDeleteArmed] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isContractor = account?.role === 'contractor';
@@ -172,7 +179,45 @@ export function ProfileScreen({
       return;
     }
     setLogoutArmed(false);
-    signOut();
+    void signOut();
+  };
+
+  const runDeleteAccount = async () => {
+    setDeleting(true);
+    const result = await deleteAccount();
+    setDeleting(false);
+    setDeleteArmed(false);
+    if (result.ok) {
+      showToast('회원탈퇴가 완료됐어요. 그동안 함께해서 고마웠어요.');
+    } else {
+      showToast(`탈퇴하지 못했어요: ${result.error ?? '잠시 후 다시 시도해 주세요.'}`);
+    }
+  };
+
+  const handleDeleteAccount = () => {
+    if (!deleteArmed) {
+      setDeleteArmed(true);
+      showToast('한 번 더 누르면 계정이 완전히 삭제됩니다.');
+      setTimeout(() => setDeleteArmed(false), 4000);
+      return;
+    }
+    if (Platform.OS === 'web') {
+      const confirmed = typeof window === 'undefined' ? true : window.confirm('회원탈퇴하면 공고·게시글·공수 기록·댓글이 모두 삭제되고 되돌릴 수 없어요. 탈퇴할까요?');
+      if (!confirmed) {
+        setDeleteArmed(false);
+        return;
+      }
+      void runDeleteAccount();
+      return;
+    }
+    Alert.alert(
+      '회원탈퇴',
+      '공고·게시글·공수 기록·댓글이 모두 삭제되고 되돌릴 수 없어요. 탈퇴할까요?',
+      [
+        { text: '취소', style: 'cancel', onPress: () => setDeleteArmed(false) },
+        { text: '탈퇴', style: 'destructive', onPress: () => void runDeleteAccount() },
+      ],
+    );
   };
 
   /* ─────────── 로그인 없이 둘러보는 중 ─────────── */
@@ -220,7 +265,7 @@ export function ProfileScreen({
             <Divider />
             <SettingRow icon="refresh-outline" label="데모 데이터 초기화" danger onPress={handleReset} />
             <Divider />
-            <SettingRow icon="information-circle-outline" label="공정잡 프로토타입" right={<Text style={styles.version}>v1.5.0</Text>} />
+            <SettingRow icon="information-circle-outline" label="공정잡" right={<Text style={styles.version}>v1.6.0</Text>} />
           </View>
         </ScrollView>
 
@@ -633,7 +678,7 @@ export function ProfileScreen({
                   return;
                 }
                 setSwitchArmed(false);
-                signOut();
+                void signOut();
               }}
             />
             <Divider />
@@ -666,6 +711,39 @@ export function ProfileScreen({
               label="약관 및 정책"
               caption="이용약관 · 개인정보 처리방침 · 위치기반 서비스"
               onPress={() => setTermsDoc('terms')}
+            />
+            <Divider />
+            <SettingRow
+              icon="eye-off-outline"
+              label="차단 목록"
+              caption={
+                blockedUsers.length
+                  ? `${blockedUsers.length}명 차단 중 · 이 사용자의 글은 피드에 보이지 않아요`
+                  : '차단한 사용자가 없어요'
+              }
+              right={<Badge label={`${blockedUsers.length}명`} tone={blockedUsers.length ? 'amber' : 'gray'} small />}
+              onPress={() => {
+                if (!blockedUsers.length) {
+                  showToast('차단한 사용자가 없어요. 글의 ⋯ 버튼에서 작성자를 차단할 수 있어요.');
+                  return;
+                }
+                const first = blockedUsers[0];
+                if (!first) {
+                  showToast('차단한 사용자가 없어요.');
+                  return;
+                }
+                if (Platform.OS === 'web') {
+                  if (typeof window !== 'undefined' && window.confirm(`${first.name}님의 차단을 해제할까요?`)) {
+                    void unblockUser(first.id);
+                  }
+                  return;
+                }
+                Alert.alert(
+                  '차단 목록',
+                  blockedUsers.map((item) => item.name).join(', '),
+                  [{ text: '닫기' }, { text: `${blockedUsers[0]?.name} 차단 해제`, onPress: () => void unblockUser(blockedUsers[0]!.id) }],
+                );
+              }}
             />
           </View>
         </View>
@@ -745,12 +823,20 @@ export function ProfileScreen({
             onPress={handleReset}
           />
           <Divider />
-          <SettingRow icon="information-circle-outline" label="공정잡 프로토타입" right={<Text style={styles.version}>v1.5.0 · Expo SDK 58</Text>} />
+          <SettingRow icon="information-circle-outline" label="공정잡" right={<Text style={styles.version}>v1.6.0 · Expo SDK 58</Text>} />
+          <Divider />
+          <SettingRow
+            icon="person-remove-outline"
+            label={deleting ? '탈퇴 처리 중…' : deleteArmed ? '한 번 더 누르면 회원탈퇴' : '회원탈퇴'}
+            caption="계정과 공고·게시글·공수 기록이 모두 삭제돼요 (되돌릴 수 없음)"
+            danger
+            onPress={handleDeleteAccount}
+          />
           <Divider />
           <SettingRow
             icon="log-out-outline"
             label={logoutArmed ? '한 번 더 누르면 로그아웃' : '로그아웃'}
-            caption={logoutArmed ? '최근 계정은 남겨 두어 다시 로그인할 수 있어요' : undefined}
+            caption={logoutArmed ? '다시 로그인할 수 있어요' : undefined}
             danger
             onPress={handleLogout}
           />

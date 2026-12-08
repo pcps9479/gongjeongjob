@@ -1,0 +1,11 @@
+create policy calendar_delete on public.calendar_entries for delete to authenticated using (auth.uid() = user_id);
+drop policy if exists reports_insert on public.reports;
+create policy reports_insert on public.reports for insert to authenticated with check (auth.uid() = reporter_id);
+drop policy if exists reports_select on public.reports;
+create policy reports_select on public.reports for select to authenticated using (auth.uid() = reporter_id);
+drop policy if exists blocks_select on public.blocks;
+create policy blocks_select on public.blocks for select to authenticated using (auth.uid() = blocker_id);
+drop policy if exists blocks_insert on public.blocks;
+create policy blocks_insert on public.blocks for insert to authenticated with check (auth.uid() = blocker_id);
+drop policy if exists blocks_delete on public.blocks;
+create policy blocks_delete on public.blocks for delete to authenticated using (auth.uid() = blocker_id);

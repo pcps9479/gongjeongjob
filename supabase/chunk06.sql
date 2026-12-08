@@ -1,0 +1,15 @@
+create policy technicians_delete on public.technicians for delete to authenticated using (auth.uid() = author_id);
+drop policy if exists posts_select on public.community_posts;
+create policy posts_select on public.community_posts for select using (true);
+drop policy if exists posts_insert on public.community_posts;
+create policy posts_insert on public.community_posts for insert to authenticated with check (auth.uid() = author_id);
+drop policy if exists posts_update on public.community_posts;
+create policy posts_update on public.community_posts for update to authenticated using (auth.uid() = author_id) with check (auth.uid() = author_id);
+drop policy if exists posts_delete on public.community_posts;
+create policy posts_delete on public.community_posts for delete to authenticated using (auth.uid() = author_id);
+drop policy if exists comments_select on public.community_comments;
+create policy comments_select on public.community_comments for select using (true);
+drop policy if exists comments_insert on public.community_comments;
+create policy comments_insert on public.community_comments for insert to authenticated with check (auth.uid() = author_id);
+drop policy if exists comments_delete on public.community_comments;
+create policy comments_delete on public.community_comments for delete to authenticated using (auth.uid() = author_id);
