@@ -2,45 +2,45 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { JobCard } from '../components/JobCard';
+import { OptionSheet } from '../components/OptionSheet';
 import { SponsorBanner } from '../components/SponsorBanner';
-import { TradeSwitcher } from '../components/TradeSwitcher';
 import { WorkerCard } from '../components/WorkerCard';
-import { Badge, Button, Chip } from '../components/ui';
+import { Badge, Button } from '../components/ui';
 import { sponsorAdFor } from '../data/ads';
 import { getTrade, TRADES } from '../data/trades';
 import { useApp } from '../store/AppStore';
 import { color, font, radius, shadow, space } from '../theme';
-import { FeedMode, Region, TradeFilter, TradeRole, WorkType, WorkerIntro } from '../types';
+import { FeedMode, Region, TradeFilter, TradeRole, WorkerIntro } from '../types';
 import { todayISO } from '../utils/date';
-import { expectedDayPay, rolesLabel } from '../utils/format';
-import { urgentPool } from '../utils/matching';
+import { daysUntil, expectedDayPay, rolesLabel } from '../utils/format';
 import { JobDetailSheet } from './JobDetailSheet';
-import { UrgentMatchSheet } from './UrgentMatchSheet';
 import { ReportSheet } from './ReportSheet';
+import { UrgentMatchSheet } from './UrgentMatchSheet';
 import { WorkerDetailSheet } from './WorkerDetailSheet';
 import { WorkerIntroSheet } from './WorkerIntroSheet';
 
-const REGIONS: (Region | '전체')[] = ['전체', '서울', '경기', '인천', '부산', '대전', '대구', '광주', '울산'];
-const ROLES: (TradeRole | '전체')[] = ['전체', '기공', '준기공', '조공'];
-const ALL_WORK_TYPES: WorkType[] = TRADES.flatMap((trade) => trade.workTypes);
+const REGIONS: Region[] = [
+  '서울',
+  '경기',
+  '인천',
+  '부산',
+  '대전',
+  '대구',
+  '광주',
+  '울산',
+  '세종',
+  '강원',
+  '충북',
+  '충남',
+  '전북',
+  '전남',
+  '경북',
+  '경남',
+  '제주',
+];
+const ROLES: TradeRole[] = ['기공', '준기공', '조공'];
 
 type SortKey = 'recent' | 'pay';
-
-function FilterRow({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <View style={styles.filterRow}>
-      <Text style={styles.filterLabel}>{label}</Text>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chipRow}
-        style={{ flex: 1, width: 0 }}
-      >
-        {children}
-      </ScrollView>
-    </View>
-  );
-}
 
 function MiniSwitch({
   label,
@@ -81,8 +81,8 @@ function ModeSwitch({
   onChange: (next: FeedMode) => void;
 }) {
   const items: { key: FeedMode; label: string; icon: React.ComponentProps<typeof Ionicons>['name']; count: number }[] = [
-    { key: 'jobs', label: '현장 공고', icon: 'megaphone', count: jobCount },
-    { key: 'workers', label: '기술자 소개', icon: 'people', count: workerCount },
+    { key: 'jobs', label: '현장 일감', icon: 'megaphone', count: jobCount },
+    { key: 'workers', label: '기술자 찾기', icon: 'people', count: workerCount },
   ];
   return (
     <View style={styles.modeSwitch}>
@@ -97,7 +97,7 @@ function ModeSwitch({
             accessibilityLabel={item.label}
             style={({ pressed }) => [styles.modeItem, active && styles.modeItemActive, pressed && { opacity: 0.8 }]}
           >
-            <Ionicons name={item.icon} size={13} color={active ? '#FFFFFF' : color.inkSoft} />
+            <Ionicons name={item.icon} size={15} color={active ? '#FFFFFF' : color.inkSoft} />
             <Text style={[styles.modeLabel, active && styles.modeLabelActive]}>{item.label}</Text>
             <View style={[styles.modeCount, active && styles.modeCountActive]}>
               <Text style={[styles.modeCountText, active && { color: color.brand }]}>{item.count}</Text>
@@ -106,6 +106,36 @@ function ModeSwitch({
         );
       })}
     </View>
+  );
+}
+
+function FilterPill({
+  label,
+  active,
+  icon,
+  onPress,
+  testID,
+}: {
+  label: string;
+  active?: boolean;
+  icon?: React.ComponentProps<typeof Ionicons>['name'];
+  onPress: () => void;
+  testID?: string;
+}) {
+  return (
+    <Pressable
+      testID={testID}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: !!active }}
+      style={({ pressed }) => [styles.filterPill, active && styles.filterPillActive, pressed && { opacity: 0.7 }]}
+    >
+      {icon ? <Ionicons name={icon} size={12} color={active ? '#FFFFFF' : color.inkSoft} /> : null}
+      <Text style={[styles.filterPillText, active && styles.filterPillTextActive]} numberOfLines={1}>
+        {label}
+      </Text>
+      <Ionicons name="chevron-down" size={11} color={active ? '#FFFFFF' : color.muted} />
+    </Pressable>
   );
 }
 
@@ -138,8 +168,11 @@ export function JobsScreen({
 
   const [region, setRegion] = useState<Region | '전체'>('전체');
   const [role, setRole] = useState<TradeRole | '전체'>('전체');
-  const [workType, setWorkType] = useState<WorkType | '전체'>('전체');
+  const [urgentOnly, setUrgentOnly] = useState(false);
   const [sort, setSort] = useState<SortKey>('recent');
+  const [tradeSheet, setTradeSheet] = useState(false);
+  const [regionSheet, setRegionSheet] = useState(false);
+  const [roleSheet, setRoleSheet] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedWorkerId, setSelectedWorkerId] = useState<string | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
@@ -181,52 +214,59 @@ export function JobsScreen({
     [workerIntros, feedTrade],
   );
 
-  const workTypeOptions = useMemo<(WorkType | '전체')[]>(
-    () => ['전체', ...(feedTrade === '전체' ? ALL_WORK_TYPES : getTrade(feedTrade).workTypes)],
-    [feedTrade],
-  );
-
   const filtered = useMemo(() => {
     const list = tradeJobs.filter((job) => {
       if (region !== '전체' && job.region !== region) return false;
       if (role !== '전체' && !job.roles.some((r) => r.role === role && r.count > 0)) return false;
-      if (workType !== '전체' && !job.workTypes.includes(workType)) return false;
+      if (urgentOnly) {
+        const diff = daysUntil(job.date, today);
+        if (diff < 0 || diff > 1) return false;
+      }
       return true;
     });
     return list.sort((a, b) =>
       sort === 'pay' ? expectedDayPay(b) - expectedDayPay(a) : b.createdAt.localeCompare(a.createdAt),
     );
-  }, [tradeJobs, region, role, workType, sort]);
+  }, [tradeJobs, region, role, urgentOnly, sort, today]);
 
   const filteredWorkers = useMemo(() => {
     const list = tradeWorkers.filter((worker) => {
       if (region !== '전체' && !worker.regions.includes(region)) return false;
       if (role !== '전체' && worker.grade !== role) return false;
-      if (workType !== '전체' && !worker.skills.includes(workType)) return false;
       return true;
     });
     return list.sort((a, b) =>
       sort === 'pay' ? (b.dayRate ?? 0) - (a.dayRate ?? 0) : b.createdAt.localeCompare(a.createdAt),
     );
-  }, [tradeWorkers, region, role, workType, sort]);
+  }, [tradeWorkers, region, role, sort]);
 
   const selected = useMemo(() => jobs.find((j) => j.id === selectedId) ?? null, [jobs, selectedId]);
   const selectedWorker = useMemo(
     () => workerIntros.find((w) => w.id === selectedWorkerId) ?? null,
     [workerIntros, selectedWorkerId],
   );
-  const hasFilter = region !== '전체' || role !== '전체' || workType !== '전체';
+  const hasFilter = region !== '전체' || role !== '전체' || urgentOnly;
   const activeTrade = feedTrade === '전체' ? null : getTrade(feedTrade);
+
+  const regionCounts = useMemo(() => {
+    const source = isWorkers ? tradeWorkers : tradeJobs;
+    const counts: Record<string, number> = { 전체: source.length };
+    REGIONS.forEach((item) => {
+      counts[item] = isWorkers
+        ? tradeWorkers.filter((worker) => worker.regions.includes(item)).length
+        : tradeJobs.filter((job) => job.region === item).length;
+    });
+    return counts;
+  }, [isWorkers, tradeJobs, tradeWorkers]);
 
   const resetFilters = () => {
     setRegion('전체');
     setRole('전체');
-    setWorkType('전체');
+    setUrgentOnly(false);
   };
 
   const changeTrade = (next: TradeFilter) => {
     setFeedTrade(next);
-    setWorkType('전체');
   };
 
   const changeMode = (next: FeedMode) => {
@@ -234,7 +274,7 @@ export function JobsScreen({
     setFeedMode(next);
     setSort('recent');
     setRole('전체');
-    setWorkType('전체');
+    setUrgentOnly(false);
   };
 
   const handleApply = () => {
@@ -268,15 +308,8 @@ export function JobsScreen({
     showToast(`${worker.name}님에게 섭외·연락 요청을 보냈어요. 수락하면 연락처가 열립니다.`);
   };
 
-  const urgentCount = tradeJobs.filter((j) => {
-    const diff = (new Date(`${j.date}T00:00:00`).getTime() - new Date(`${today}T00:00:00`).getTime()) / 86400000;
-    return diff <= 1;
-  }).length;
-
   const availableNowCount = tradeWorkers.filter((worker) => worker.availableFrom <= today).length;
   const canWriteIntro = !!account && account.role === 'technician';
-  const urgentReadyCount = useMemo(() => urgentPool(workerIntros, today).length, [workerIntros, today]);
-
   /** 내 오늘·내일 긴급 출역 스위치 */
   const toggleUrgent = (key: 'urgentToday' | 'urgentTomorrow') => {
     if (!myWorkerIntro) return;
@@ -294,6 +327,32 @@ export function JobsScreen({
     );
   };
 
+  const tradeOptions = useMemo(
+    () => [
+      { value: '전체' as TradeFilter, label: '전체 공정', count: tradeCounts['전체'] ?? 0, icon: 'apps-outline' as const },
+      ...TRADES.map((trade) => ({
+        value: trade.key as TradeFilter,
+        label: trade.key,
+        caption: trade.tagline,
+        count: tradeCounts[trade.key] ?? 0,
+        icon: trade.icon,
+      })),
+    ],
+    [tradeCounts],
+  );
+
+  const regionOptions = useMemo(
+    () => [
+      { value: '전체' as Region | '전체', label: '전체 지역', count: regionCounts['전체'] ?? 0, icon: 'map-outline' as const },
+      ...REGIONS.map((item) => ({
+        value: item as Region | '전체',
+        label: item,
+        count: regionCounts[item] ?? 0,
+      })),
+    ],
+    [regionCounts],
+  );
+
   return (
     <View style={{ flex: 1 }}>
       <ScrollView
@@ -308,95 +367,67 @@ export function JobsScreen({
           onChange={changeMode}
         />
 
-        <TradeSwitcher
-          value={feedTrade}
-          onChange={changeTrade}
-          counts={tradeCounts}
-          kindLabel={isWorkers ? '자기소개' : '공고'}
-        />
-
-        {!isWorkers ? (
-          <Pressable
-            testID="urgent-match-entry"
-            onPress={() => setUrgentOpen(true)}
-            accessibilityRole="button"
-            accessibilityLabel="긴급 펑크 자동 매칭 열기"
-            style={({ pressed }) => [styles.urgentCard, pressed && { opacity: 0.9 }]}
-          >
-            <View style={styles.urgentIcon}>
-              <Ionicons name="flash" size={17} color="#16233A" />
-            </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <View style={styles.urgentTitleRow}>
-                <Text style={styles.urgentTitle}>긴급 펑크 자동 매칭</Text>
-                <View style={styles.urgentTag}>
-                  <Text style={styles.urgentTagText}>성사 시에만 수수료</Text>
-                </View>
-              </View>
-              <Text style={styles.urgentSub} numberOfLines={2}>
-                공정·직급·경력·스킬·일당 상한을 고르면 오늘·내일 출역 가능 {urgentReadyCount}명 중 조건이
-                맞는 기술자에게 바로 알림
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={16} color="#9FB0C7" />
-          </Pressable>
-        ) : null}
-
-        <View style={styles.hero}>
-          <View style={{ flex: 1, gap: 3 }}>
-            <Text style={styles.heroTitle}>
-              {isWorkers
-                ? activeTrade
-                  ? `${activeTrade.key} 기술자`
-                  : '일할 기술자 찾기'
-                : activeTrade
-                  ? `${activeTrade.key} 현장 구인`
-                  : '오늘 바로 들어갈 현장'}
-            </Text>
-            <Text style={styles.heroSub} numberOfLines={1}>
-              {isWorkers
-                ? `자기소개 ${filteredWorkers.length}명 · 오늘 바로 출역 ${availableNowCount}명`
-                : `공고 ${filtered.length}건 · 오늘·내일 현장 ${urgentCount}건`}
-            </Text>
-          </View>
-          <View style={styles.heroBadge}>
-            <Ionicons name="shield-checkmark" size={13} color={color.green} />
-            <Text style={styles.heroBadgeText}>안심 매칭</Text>
-          </View>
+        {/* 한 줄 컴팩트 필터 바 */}
+        <View style={styles.filterBar}>
+          <FilterPill
+            testID="filter-trade"
+            label={feedTrade === '전체' ? '전체 공정' : feedTrade}
+            active={feedTrade !== '전체'}
+            onPress={() => setTradeSheet(true)}
+          />
+          <FilterPill
+            testID="filter-region"
+            label={region === '전체' ? '지역' : region}
+            active={region !== '전체'}
+            onPress={() => setRegionSheet(true)}
+          />
+          {isWorkers ? (
+            <FilterPill
+              testID="filter-role"
+              label={role === '전체' ? '등급' : role}
+              active={role !== '전체'}
+              onPress={() => setRoleSheet(true)}
+            />
+          ) : (
+            <Pressable
+              testID="filter-urgent"
+              onPress={() => setUrgentOnly((prev) => !prev)}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: urgentOnly }}
+              accessibilityLabel="긴급만 보기"
+              style={({ pressed }) => [styles.urgentToggle, urgentOnly && styles.urgentToggleOn, pressed && { opacity: 0.75 }]}
+            >
+              <Text style={[styles.urgentToggleText, urgentOnly && styles.urgentToggleTextOn]}>긴급만</Text>
+            </Pressable>
+          )}
+          {!isWorkers ? (
+            <Pressable
+              testID="urgent-match-entry"
+              onPress={() => setUrgentOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel="긴급 펑크 자동 매칭 열기"
+              style={({ pressed }) => [styles.urgentMatchPill, pressed && { opacity: 0.85 }]}
+            >
+              <Ionicons name="flash" size={12} color="#16233A" />
+              <Text style={styles.urgentMatchText}>긴급 매칭</Text>
+            </Pressable>
+          ) : (
+            <View style={{ flex: 1 }} />
+          )}
         </View>
 
         {activeTrade ? (
           <View style={styles.tradeStrip}>
-            <View style={[styles.tradeStripIcon, { backgroundColor: color.brand }]}>
-              <Ionicons name={activeTrade.icon} size={14} color="#FFFFFF" />
+            <View style={styles.tradeStripIcon}>
+              <Ionicons name={activeTrade.icon} size={13} color="#FFFFFF" />
             </View>
-            <Text style={styles.tradeStripText} numberOfLines={2}>
+            <Text style={styles.tradeStripText} numberOfLines={1}>
               <Text style={{ fontWeight: '800', color: color.ink }}>{activeTrade.key}</Text>
-              {'  '}
+              {' · '}
               {activeTrade.tagline}
-              {'\n'}
-              단가 {activeTrade.payOptions.map((option) => option.label).join(' · ')}
             </Text>
           </View>
         ) : null}
-
-        <View style={styles.filterCard}>
-          <FilterRow label="지역">
-            {REGIONS.map((item) => (
-              <Chip key={item} label={item} active={region === item} onPress={() => setRegion(item)} />
-            ))}
-          </FilterRow>
-          <FilterRow label={isWorkers ? '등급' : '직급'}>
-            {ROLES.map((item) => (
-              <Chip key={item} label={item} active={role === item} onPress={() => setRole(item)} />
-            ))}
-          </FilterRow>
-          <FilterRow label="시공">
-            {workTypeOptions.map((item) => (
-              <Chip key={item} label={item} active={workType === item} onPress={() => setWorkType(item)} />
-            ))}
-          </FilterRow>
-        </View>
 
         {isWorkers ? (
           <>
@@ -414,7 +445,7 @@ export function JobsScreen({
                   <Text style={styles.myIntroTitle}>
                     {myWorkerIntro ? '내 구직 자기소개' : '구직 자기소개 올리기'}
                   </Text>
-                  <Text style={styles.myIntroText} numberOfLines={2}>
+                  <Text style={styles.myIntroText} numberOfLines={1}>
                     {myWorkerIntro
                       ? myWorkerIntro.headline
                       : '한 줄 소개·가능일·시공 사진을 올리면 발주처가 먼저 섭외 요청을 보냅니다.'}
@@ -434,9 +465,7 @@ export function JobsScreen({
                     <Ionicons name="flash" size={12} color={color.accentDark} />
                     <Text style={styles.urgentSwitchTitle}>긴급 출역 알림</Text>
                   </View>
-                  <Text style={styles.urgentSwitchSub}>
-                    켜 두면 긴급 펑크 매칭 알림을 먼저 받아요
-                  </Text>
+                  <Text style={styles.urgentSwitchSub}>켜 두면 긴급 펑크 매칭 알림을 먼저 받아요</Text>
                 </View>
                 <MiniSwitch
                   label="오늘"
@@ -459,10 +488,11 @@ export function JobsScreen({
                   {feedTrade === '전체' ? '전체' : feedTrade} 기술자{' '}
                   <Text style={{ color: color.accent }}>{filteredWorkers.length}</Text>명
                 </Text>
+                <Text style={styles.listSub}>오늘 바로 출역 {availableNowCount}명</Text>
                 {hasFilter ? (
                   <Pressable onPress={resetFilters} hitSlop={6} style={styles.resetBtn}>
-                    <Ionicons name="refresh" size={11} color={color.inkSoft} />
-                    <Text style={styles.resetText}>필터 초기화</Text>
+                    <Ionicons name="refresh" size={10} color={color.inkSoft} />
+                    <Text style={styles.resetText}>초기화</Text>
                   </Pressable>
                 ) : null}
               </View>
@@ -470,9 +500,8 @@ export function JobsScreen({
                 onPress={() => setSort(sort === 'recent' ? 'pay' : 'recent')}
                 style={({ pressed }) => [styles.sortBtn, pressed && { opacity: 0.6 }]}
               >
-                <Ionicons name={sort === 'recent' ? 'time-outline' : 'trending-up'} size={13} color={color.ink} />
+                <Ionicons name={sort === 'recent' ? 'time-outline' : 'trending-up'} size={12} color={color.ink} />
                 <Text style={styles.sortText}>{sort === 'recent' ? '최신순' : '일당 높은순'}</Text>
-                <Ionicons name="swap-vertical" size={12} color={color.muted} />
               </Pressable>
             </View>
 
@@ -505,13 +534,10 @@ export function JobsScreen({
             )}
 
             <View style={styles.noticeCard}>
-              <View style={styles.noticeHeader}>
-                <Ionicons name="information-circle" size={15} color={color.blue} />
-                <Text style={styles.noticeTitle}>섭외 요청 현황</Text>
-              </View>
+              <Ionicons name="information-circle" size={14} color={color.blue} />
               <Text style={styles.noticeText}>
-                보낸 섭외 요청에서 기술자가 수락하면 서로의 연락처가 열립니다. 이름이 마스킹된 기술자는
-                수락 후 실명이 공개됩니다.
+                섭외 요청에서 기술자가 수락하면 서로의 연락처가 열립니다. 이름이 마스킹된 기술자는 수락 후 실명이
+                공개됩니다.
               </Text>
             </View>
           </>
@@ -520,13 +546,16 @@ export function JobsScreen({
             <View style={styles.listHeader}>
               <View style={styles.listHeaderLeft}>
                 <Text style={styles.listCount}>
-                  {feedTrade === '전체' ? '전체' : feedTrade} 공고{' '}
+                  {feedTrade === '전체' ? '전체' : feedTrade} 일감{' '}
                   <Text style={{ color: color.accent }}>{filtered.length}</Text>건
+                </Text>
+                <Text style={styles.listSub}>
+                  오늘·내일 {tradeJobs.filter((job) => daysUntil(job.date, today) <= 1 && daysUntil(job.date, today) >= 0).length}건
                 </Text>
                 {hasFilter ? (
                   <Pressable onPress={resetFilters} hitSlop={6} style={styles.resetBtn}>
-                    <Ionicons name="refresh" size={11} color={color.inkSoft} />
-                    <Text style={styles.resetText}>필터 초기화</Text>
+                    <Ionicons name="refresh" size={10} color={color.inkSoft} />
+                    <Text style={styles.resetText}>초기화</Text>
                   </Pressable>
                 ) : null}
               </View>
@@ -534,9 +563,8 @@ export function JobsScreen({
                 onPress={() => setSort(sort === 'recent' ? 'pay' : 'recent')}
                 style={({ pressed }) => [styles.sortBtn, pressed && { opacity: 0.6 }]}
               >
-                <Ionicons name={sort === 'recent' ? 'time-outline' : 'trending-up'} size={13} color={color.ink} />
+                <Ionicons name={sort === 'recent' ? 'time-outline' : 'trending-up'} size={12} color={color.ink} />
                 <Text style={styles.sortText}>{sort === 'recent' ? '최신순' : '급여 높은순'}</Text>
-                <Ionicons name="swap-vertical" size={12} color={color.muted} />
               </Pressable>
             </View>
 
@@ -545,11 +573,11 @@ export function JobsScreen({
                 <View style={styles.emptyIcon}>
                   <Ionicons name="search-outline" size={26} color={color.muted} />
                 </View>
-                <Text style={styles.emptyTitle}>조건에 맞는 공고가 없어요</Text>
+                <Text style={styles.emptyTitle}>조건에 맞는 일감이 없어요</Text>
                 <Text style={styles.emptyText}>
                   {feedTrade === '전체'
-                    ? <>지역이나 직급 필터를 넓혀보면 더 많은 현장이 보입니다. 임박 현장 {urgentCount}건.</>
-                    : <>{feedTrade} 공고가 아직 없습니다. 다른 공정을 골라보거나 필터를 넓혀보세요.</>}
+                    ? '지역이나 직급 필터를 넓혀보면 더 많은 현장이 보입니다.'
+                    : `${feedTrade} 공고가 아직 없습니다. 다른 공정을 골라보거나 필터를 넓혀보세요.`}
                 </Text>
                 <Button label="필터 초기화" variant="outline" size="sm" onPress={resetFilters} style={{ marginTop: 8 }} />
               </View>
@@ -572,35 +600,71 @@ export function JobsScreen({
             )}
 
             <View style={styles.noticeCard}>
-              <View style={styles.noticeHeader}>
-                <Ionicons name="information-circle" size={15} color={color.blue} />
-                <Text style={styles.noticeTitle}>지원 현황</Text>
-              </View>
-              <Text style={styles.noticeText}>
-                지원한 공고 {appliedIds.length}건 · 발주처 확정 전에는 연락처가 서로에게 노출되지 않습니다.
+              <Ionicons name="shield-checkmark" size={14} color={color.green} />
+              <Text style={[styles.noticeText, { color: '#08694A' }]}>
+                공고마다 최근 24개월 정시입금률과 체불 건수를 표시합니다. 확정 전에는 연락처가 서로에게 노출되지
+                않습니다. · 지원 {appliedIds.length}건
               </Text>
-              {appliedIds.length > 0 ? (
-                <View style={styles.appliedList}>
-                  {jobs
-                    .filter((j) => appliedIds.includes(j.id))
-                    .slice(0, 3)
-                    .map((j) => (
-                      <Pressable key={j.id} onPress={() => setSelectedId(j.id)} style={styles.appliedRow}>
-                        <View style={styles.appliedDot} />
-                        <Text style={styles.appliedTitle} numberOfLines={1}>
-                          {j.title}
-                        </Text>
-                        <Badge label={j.trade} tone={getTrade(j.trade).tone} small />
-                        <Badge label={rolesLabel(j.roles)} tone="gray" small />
-                        <Ionicons name="chevron-forward" size={13} color={color.muted} />
-                      </Pressable>
-                    ))}
-                </View>
-              ) : null}
             </View>
+
+            {appliedIds.length > 0 ? (
+              <View style={styles.appliedCard}>
+                <Text style={styles.appliedTitle}>내 지원 현황</Text>
+                {jobs
+                  .filter((j) => appliedIds.includes(j.id))
+                  .slice(0, 3)
+                  .map((j) => (
+                    <Pressable key={j.id} onPress={() => setSelectedId(j.id)} style={styles.appliedRow}>
+                      <View style={styles.appliedDot} />
+                      <Text style={styles.appliedJobTitle} numberOfLines={1}>
+                        {j.title}
+                      </Text>
+                      <Badge label={j.trade} tone={getTrade(j.trade).tone} small />
+                      <Badge label={rolesLabel(j.roles)} tone="gray" small />
+                      <Ionicons name="chevron-forward" size={13} color={color.muted} />
+                    </Pressable>
+                  ))}
+              </View>
+            ) : null}
           </>
         )}
       </ScrollView>
+
+      <OptionSheet
+        visible={tradeSheet}
+        onClose={() => setTradeSheet(false)}
+        title="공정 선택"
+        subtitle={isWorkers ? '찾고 싶은 기술자의 공정' : '일감이 있는 공정'}
+        options={tradeOptions}
+        value={feedTrade}
+        onChange={changeTrade}
+      />
+
+      <OptionSheet
+        visible={regionSheet}
+        onClose={() => setRegionSheet(false)}
+        title="지역 선택"
+        subtitle="활동 지역 기준"
+        options={regionOptions}
+        value={region}
+        onChange={setRegion}
+      />
+
+      <OptionSheet
+        visible={roleSheet}
+        onClose={() => setRoleSheet(false)}
+        title="등급 선택"
+        options={[
+          { value: '전체' as TradeRole | '전체', label: '전체 등급', count: tradeWorkers.length },
+          ...ROLES.map((item) => ({
+            value: item as TradeRole | '전체',
+            label: item,
+            count: tradeWorkers.filter((worker) => worker.grade === item).length,
+          })),
+        ]}
+        value={role}
+        onChange={setRole}
+      />
 
       <JobDetailSheet
         job={selected}
@@ -628,12 +692,7 @@ export function JobsScreen({
         }}
       />
 
-      <ReportSheet
-        visible={reportOpen}
-        onClose={() => setReportOpen(false)}
-        job={selected}
-        defaultTarget="contractor"
-      />
+      <ReportSheet visible={reportOpen} onClose={() => setReportOpen(false)} job={selected} defaultTarget="contractor" />
 
       <UrgentMatchSheet
         visible={urgentOpen}
@@ -645,7 +704,7 @@ export function JobsScreen({
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: space.x4, paddingBottom: 120, gap: space.x3 },
+  content: { paddingHorizontal: space.x4, paddingBottom: 130, gap: space.x3 },
 
   modeSwitch: {
     flexDirection: 'row',
@@ -661,11 +720,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 5,
-    height: 36,
+    height: 38,
     borderRadius: radius.pill,
   },
   modeItemActive: { backgroundColor: color.brand, ...shadow.card },
-  modeLabel: { fontSize: 12.5, fontWeight: '800', color: color.inkSoft },
+  modeLabel: { fontSize: 13.5, fontWeight: '800', color: color.inkSoft },
   modeLabelActive: { color: '#FFFFFF' },
   modeCount: {
     minWidth: 18,
@@ -679,34 +738,90 @@ const styles = StyleSheet.create({
   modeCountActive: { backgroundColor: '#F7F8FA' },
   modeCountText: { fontSize: 9.5, fontWeight: '800', color: color.inkSoft },
 
-  urgentCard: {
+  filterBar: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  filterPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    backgroundColor: color.brand,
-    borderRadius: radius.lg,
-    paddingHorizontal: space.x3,
-    paddingVertical: space.x3,
-    ...shadow.card,
+    gap: 3,
+    backgroundColor: color.surface,
+    borderWidth: 1,
+    borderColor: color.line,
+    borderRadius: radius.pill,
+    paddingHorizontal: 9,
+    height: 30,
+    flexShrink: 1,
   },
-  urgentIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 12,
-    backgroundColor: '#FFD9C7',
+  filterPillActive: { backgroundColor: color.brand, borderColor: color.brand },
+  filterPillText: { fontSize: 11, fontWeight: '700', color: color.inkSoft, flexShrink: 1 },
+  filterPillTextActive: { color: '#FFFFFF' },
+  urgentToggle: {
+    height: 30,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: color.line,
+    backgroundColor: color.surface,
+    paddingHorizontal: 10,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  urgentTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  urgentTitle: { fontSize: 14, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.2 },
-  urgentTag: {
-    backgroundColor: 'rgba(240,90,34,0.24)',
-    borderRadius: 4,
-    paddingHorizontal: 5,
-    paddingVertical: 2,
+  urgentToggleOn: { backgroundColor: color.redSoft, borderColor: '#F7CFCB' },
+  urgentToggleText: { fontSize: 11, fontWeight: '700', color: color.inkSoft },
+  urgentToggleTextOn: { color: color.red, fontWeight: '800' },
+  urgentMatchPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    height: 30,
+    paddingHorizontal: 9,
+    borderRadius: radius.pill,
+    backgroundColor: '#FFD9C7',
   },
-  urgentTagText: { fontSize: 8.5, fontWeight: '800', color: '#FFD9C7' },
-  urgentSub: { fontSize: 10.5, lineHeight: 15, fontWeight: '600', color: '#9FB0C7' },
+  urgentMatchText: { fontSize: 11, fontWeight: '800', color: '#16233A' },
+
+  tradeStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    backgroundColor: color.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: color.line,
+    paddingHorizontal: space.x3,
+    paddingVertical: 7,
+  },
+  tradeStripIcon: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: color.brand,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tradeStripText: { flex: 1, fontSize: 11, color: color.inkSoft, fontWeight: '600' },
+
+  myIntroCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: color.accentSoft,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: '#FFD9C7',
+    paddingHorizontal: space.x3,
+    paddingVertical: space.x3,
+  },
+  myIntroIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: color.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  myIntroTitle: { fontSize: 12.5, fontWeight: '800', color: '#8A3A16' },
+  myIntroText: { fontSize: 11, lineHeight: 16, fontWeight: '600', color: '#A25A34' },
+  myIntroCta: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  myIntroCtaText: { fontSize: 11.5, fontWeight: '800', color: color.accentDark },
 
   urgentSwitchCard: {
     flexDirection: 'row',
@@ -737,117 +852,36 @@ const styles = StyleSheet.create({
   miniKnob: { width: 14, height: 14, borderRadius: 7, backgroundColor: '#FFFFFF' },
   miniKnobOn: { alignSelf: 'flex-end' },
 
-  hero: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: color.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: color.line,
-    paddingHorizontal: space.x4,
-    paddingVertical: space.x3,
-    marginTop: space.x1,
-  },
-  heroTitle: { ...font.h3, color: color.ink, fontSize: 15 },
-  heroSub: { ...font.small, color: color.inkSoft, fontWeight: '600', lineHeight: 17 },
-  heroBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    backgroundColor: color.greenSoft,
-    borderRadius: radius.pill,
-    paddingHorizontal: 9,
-    paddingVertical: 5,
-  },
-  heroBadgeText: { fontSize: 11, fontWeight: '800', color: color.green },
-
-  tradeStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: color.surface,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: color.line,
-    paddingHorizontal: space.x3,
-    paddingVertical: 8,
-  },
-  tradeStripIcon: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tradeStripText: { flex: 1, fontSize: 11, lineHeight: 16, color: color.inkSoft, fontWeight: '600' },
-
-  filterCard: {
-    backgroundColor: color.surface,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: color.line,
-    paddingVertical: space.x3,
-    paddingLeft: space.x3,
-    gap: 8,
-  },
-  filterRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  filterLabel: { width: 30, fontSize: 11.5, fontWeight: '800', color: color.muted },
-  chipRow: { gap: 6, paddingRight: space.x3 },
-
-  myIntroCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: color.accentSoft,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: '#FFD9C7',
-    paddingHorizontal: space.x3,
-    paddingVertical: space.x3,
-  },
-  myIntroIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    backgroundColor: color.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  myIntroTitle: { fontSize: 12.5, fontWeight: '800', color: '#8A3A16' },
-  myIntroText: { fontSize: 11, lineHeight: 16, fontWeight: '600', color: '#A25A34' },
-  myIntroCta: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  myIntroCtaText: { fontSize: 11.5, fontWeight: '800', color: color.accentDark },
-
-  listHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  listHeaderLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  listCount: { fontSize: 13.5, fontWeight: '700', color: color.inkSoft },
+  listHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 },
+  listHeaderLeft: { flexDirection: 'row', alignItems: 'center', gap: 7, flex: 1 },
+  listCount: { fontSize: 13, fontWeight: '700', color: color.inkSoft },
+  listSub: { fontSize: 10, fontWeight: '600', color: color.muted },
   resetBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: 2,
     backgroundColor: color.surface,
     borderWidth: 1,
     borderColor: color.line,
     borderRadius: radius.pill,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
   },
-  resetText: { fontSize: 10.5, fontWeight: '700', color: color.inkSoft },
+  resetText: { fontSize: 9.5, fontWeight: '700', color: color.inkSoft },
   sortBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    paddingHorizontal: 9,
+    paddingVertical: 5,
     borderRadius: radius.pill,
     backgroundColor: color.surface,
     borderWidth: 1,
     borderColor: color.line,
   },
-  sortText: { fontSize: 11.5, fontWeight: '700', color: color.ink },
+  sortText: { fontSize: 11, fontWeight: '700', color: color.ink },
 
-  list: { gap: space.x3 },
+  list: { gap: space.x2 + 2 },
 
   empty: {
     alignItems: 'center',
@@ -871,26 +905,35 @@ const styles = StyleSheet.create({
   emptyText: { ...font.small, color: color.muted, textAlign: 'center', paddingHorizontal: 32 },
 
   noticeCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 6,
     backgroundColor: color.blueSoft,
     borderRadius: radius.md,
     padding: space.x3,
-    gap: 6,
     borderWidth: 1,
     borderColor: '#D3E0FF',
   },
-  noticeHeader: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  noticeTitle: { fontSize: 12.5, fontWeight: '800', color: color.blue },
-  noticeText: { fontSize: 11.5, lineHeight: 17, color: '#2B4C9B', fontWeight: '600' },
-  appliedList: { gap: 4, marginTop: 2 },
+  noticeText: { flex: 1, fontSize: 11, lineHeight: 16, color: '#2B4C9B', fontWeight: '600' },
+
+  appliedCard: {
+    backgroundColor: color.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: color.line,
+    padding: space.x3,
+    gap: 5,
+  },
+  appliedTitle: { fontSize: 12, fontWeight: '800', color: color.ink, marginBottom: 2 },
   appliedRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: 'rgba(255,255,255,0.75)',
+    backgroundColor: color.surfaceAlt,
     borderRadius: radius.sm,
     paddingHorizontal: 8,
-    paddingVertical: 6,
+    paddingVertical: 7,
   },
   appliedDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: color.green },
-  appliedTitle: { flex: 1, fontSize: 11.5, fontWeight: '700', color: color.ink },
+  appliedJobTitle: { flex: 1, fontSize: 11.5, fontWeight: '700', color: color.ink },
 });

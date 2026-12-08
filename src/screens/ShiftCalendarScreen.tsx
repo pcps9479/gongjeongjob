@@ -18,6 +18,7 @@ import {
   WEEKDAYS_KO,
 } from '../utils/date';
 import { comma, shiftAmount, shiftLabel } from '../utils/format';
+import { SettlementRequestSheet } from './SettlementRequestSheet';
 import { ShiftEntrySheet } from './ShiftEntrySheet';
 
 const STATUS_COLOR: Record<ShiftStatus, { bg: string; fg: string; dot: string }> = {
@@ -41,6 +42,8 @@ export function ShiftCalendarScreen() {
   const [selected, setSelected] = useState(today);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<ShiftEntry | null>(null);
+  const [unpaidOnly, setUnpaidOnly] = useState(false);
+  const [settlementEntry, setSettlementEntry] = useState<ShiftEntry | null>(null);
 
   const byDate = useMemo(() => {
     const map = new Map<string, ShiftEntry[]>();
@@ -102,6 +105,16 @@ export function ShiftCalendarScreen() {
   };
 
   const paidRatio = summary.expected > 0 ? summary.paid / summary.expected : 0;
+
+  /** 미수금 = 수령 체크가 안 된 건 중 이미 일한 날(완료 또는 지난 날짜) */
+  const unpaidEntries = useMemo(
+    () =>
+      shifts
+        .filter((entry) => !entry.paid && (entry.status === '완료' || entry.date < today))
+        .sort((a, b) => b.date.localeCompare(a.date)),
+    [shifts, today],
+  );
+  const unpaidTotal = unpaidEntries.reduce((sum, entry) => sum + shiftAmount(entry), 0);
 
   return (
     <View style={{ flex: 1 }}>
@@ -166,7 +179,72 @@ export function ShiftCalendarScreen() {
           </View>
         </View>
 
+        {/* 미수금 정산 도우미 */}
+        <View style={styles.unpaidCard}>
+          <Pressable
+            testID="unpaid-toggle"
+            onPress={() => setUnpaidOnly((prev) => !prev)}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: unpaidOnly }}
+            accessibilityLabel="미수금만 보기"
+            style={({ pressed }) => [styles.unpaidHeader, pressed && { opacity: 0.8 }]}
+          >
+            <View style={styles.unpaidIcon}>
+              <Ionicons name="wallet-outline" size={16} color={color.amber} />
+            </View>
+            <View style={{ flex: 1, gap: 1 }}>
+              <Text style={styles.unpaidTitle}>미수금만 보기</Text>
+              <Text style={styles.unpaidSub}>
+                정산 지난 {unpaidEntries.length}건 · {comma(unpaidTotal)}원
+              </Text>
+            </View>
+            <View style={[styles.toggleTrack, unpaidOnly && styles.toggleTrackOn]}>
+              <View style={[styles.toggleKnob, unpaidOnly && styles.toggleKnobOn]} />
+            </View>
+          </Pressable>
+
+          {unpaidOnly ? (
+            unpaidEntries.length === 0 ? (
+              <View style={styles.unpaidEmpty}>
+                <Ionicons name="checkmark-circle" size={18} color={color.green} />
+                <Text style={styles.unpaidEmptyText}>미수금이 없어요. 모든 정산이 완료됐습니다.</Text>
+              </View>
+            ) : (
+              <View style={{ gap: 6 }}>
+                {unpaidEntries.map((entry) => (
+                  <View key={entry.id} style={styles.unpaidRow}>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={styles.unpaidSite} numberOfLines={1}>
+                        {entry.siteName}
+                      </Text>
+                      <Text style={styles.unpaidMeta}>
+                        {fullDateKo(entry.date)} · {entry.trade} · {shiftLabel(entry.shift)}
+                      </Text>
+                    </View>
+                    <Text style={styles.unpaidAmount}>{comma(shiftAmount(entry))}원</Text>
+                    <Pressable
+                      testID={`settlement-${entry.id}`}
+                      onPress={() => setSettlementEntry(entry)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${entry.siteName} 정산 요청 문구`}
+                      style={({ pressed }) => [styles.settleBtn, pressed && { opacity: 0.7 }]}
+                    >
+                      <Ionicons name="copy-outline" size={11} color={color.accentDark} />
+                      <Text style={styles.settleBtnText}>정산 요청</Text>
+                    </Pressable>
+                  </View>
+                ))}
+                <Text style={styles.unpaidHint}>
+                  현장별로 문구를 만들어 문자·카톡으로 바로 보낼 수 있어요. 입금 받으면 '임금 수령'을 체크하세요.
+                </Text>
+              </View>
+            )
+          ) : null}
+        </View>
+
         {/* 캘린더 */}
+        {!unpaidOnly ? (
+        <>
         <View style={styles.calendarCard}>
           <View style={styles.calendarHeader}>
             <Pressable onPress={() => moveMonth(-1)} hitSlop={8} style={styles.navBtn}>
@@ -329,6 +407,18 @@ export function ShiftCalendarScreen() {
                         </Text>
                       </Pressable>
 
+                      {!entry.paid && (entry.status === '완료' || entry.date < today) ? (
+                        <Pressable
+                          onPress={() => setSettlementEntry(entry)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${entry.siteName} 정산 요청 문구`}
+                          style={({ pressed }) => [styles.settleBtn, pressed && { opacity: 0.7 }]}
+                        >
+                          <Ionicons name="copy-outline" size={11} color={color.accentDark} />
+                          <Text style={styles.settleBtnText}>정산 요청</Text>
+                        </Pressable>
+                      ) : null}
+
                       <View style={{ flex: 1 }} />
 
                       <Pressable onPress={() => openEdit(entry)} hitSlop={6} style={styles.iconBtn}>
@@ -351,6 +441,8 @@ export function ShiftCalendarScreen() {
             </View>
           )}
         </View>
+        </>
+        ) : null}
 
         <View style={styles.tipCard}>
           <SectionHeader title="공수 정산 팁" caption="이번 달 기준으로 자동 계산됩니다" />
@@ -383,6 +475,8 @@ export function ShiftCalendarScreen() {
           showToast('공수를 삭제했어요.');
         }}
       />
+
+      <SettlementRequestSheet entry={settlementEntry} onClose={() => setSettlementEntry(null)} />
     </View>
   );
 }
@@ -577,4 +671,64 @@ const styles = StyleSheet.create({
   },
   tipRow: { flexDirection: 'row', gap: 6, alignItems: 'flex-start' },
   tipText: { flex: 1, fontSize: 11.5, lineHeight: 17, color: color.inkSoft, fontWeight: '600' },
+
+  unpaidCard: {
+    backgroundColor: color.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: color.line,
+    padding: space.x3,
+    gap: 9,
+  },
+  unpaidHeader: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  unpaidIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: color.amberSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  unpaidTitle: { fontSize: 13, fontWeight: '800', color: color.ink },
+  unpaidSub: { fontSize: 10.5, fontWeight: '700', color: color.amber },
+  toggleTrack: {
+    width: 40,
+    height: 23,
+    borderRadius: 12,
+    backgroundColor: color.lineStrong,
+    padding: 3,
+    justifyContent: 'center',
+  },
+  toggleTrackOn: { backgroundColor: color.accent },
+  toggleKnob: { width: 17, height: 17, borderRadius: 9, backgroundColor: '#FFFFFF' },
+  toggleKnobOn: { alignSelf: 'flex-end' },
+  unpaidEmpty: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 6 },
+  unpaidEmptyText: { fontSize: 11.5, fontWeight: '600', color: color.green },
+  unpaidRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    backgroundColor: color.surfaceAlt,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: color.line,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  unpaidSite: { fontSize: 12, fontWeight: '800', color: color.ink },
+  unpaidMeta: { fontSize: 9.5, fontWeight: '600', color: color.muted },
+  unpaidAmount: { fontSize: 12, fontWeight: '800', color: color.ink },
+  unpaidHint: { fontSize: 10, lineHeight: 15, fontWeight: '600', color: color.muted },
+  settleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: color.accentSoft,
+    borderWidth: 1,
+    borderColor: '#FFD9C7',
+    borderRadius: radius.xs,
+    paddingHorizontal: 7,
+    paddingVertical: 4,
+  },
+  settleBtnText: { fontSize: 9.5, fontWeight: '800', color: color.accentDark },
 });

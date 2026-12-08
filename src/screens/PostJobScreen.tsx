@@ -22,7 +22,6 @@ import {
   PayUnit,
   Region,
   SiteConditions,
-  TabKey,
   TradeKind,
   TradeRole,
   WorkType,
@@ -94,22 +93,28 @@ function Section({
   );
 }
 
-export function PostJobScreen({ onNavigate }: { onNavigate: (tab: TabKey) => void }) {
+export function PostJobScreen({
+  onDone,
+  initialMode,
+}: {
+  onDone?: () => void;
+  initialMode?: 'job' | 'intro';
+}) {
   const { profile, account, guest, addJob, showToast, setFeedTrade, myWorkerIntro, setFeedMode, workerIntros } =
     useApp();
   const today = todayISO();
   const isTechnician = account?.role === 'technician';
 
   /** 기술자는 기본이 ‘내 구직 자기소개’, 발주처는 기본이 ‘현장 공고 등록’ */
-  const [mode, setMode] = useState<'job' | 'intro'>(isTechnician ? 'intro' : 'job');
+  const [mode, setMode] = useState<'job' | 'intro'>(initialMode ?? (isTechnician ? 'intro' : 'job'));
   const [introOpen, setIntroOpen] = useState(false);
   const [urgentOpen, setUrgentOpen] = useState(false);
 
   // 로그인 계정이 바뀌면 역할에 맞는 기본 모드로
   const accountId = account?.id;
   useEffect(() => {
-    setMode(isTechnician ? 'intro' : 'job');
-  }, [accountId, isTechnician]);
+    setMode(initialMode ?? (isTechnician ? 'intro' : 'job'));
+  }, [accountId, isTechnician, initialMode]);
 
   const [trade, setTrade] = useState<TradeKind>('타일');
   const [title, setTitle] = useState('');
@@ -234,7 +239,7 @@ export function PostJobScreen({ onNavigate }: { onNavigate: (tab: TabKey) => voi
     setSiteChecks([]);
     setHeads({ 기공: 1, 준기공: 0, 조공: 0 });
     setErrors({});
-    onNavigate('jobs');
+    onDone?.();
   };
 
   return (
@@ -332,7 +337,7 @@ export function PostJobScreen({ onNavigate }: { onNavigate: (tab: TabKey) => voi
                         icon="people"
                         onPress={() => {
                           setFeedMode('workers');
-                          onNavigate('jobs');
+                          onDone?.();
                         }}
                         style={{ flex: 1 }}
                       />
@@ -395,7 +400,7 @@ export function PostJobScreen({ onNavigate }: { onNavigate: (tab: TabKey) => voi
                     size="lg"
                     onPress={() => {
                       setFeedMode('workers');
-                      onNavigate('jobs');
+                      onDone?.();
                     }}
                   />
                 </View>

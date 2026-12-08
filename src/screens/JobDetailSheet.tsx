@@ -27,6 +27,8 @@ export function JobDetailSheet({
   const trade = job ? getTrade(job.trade) : null;
   const payOption = job && job.payType === '도급' ? payOptionOf(job.trade, '도급', job.payUnit) : null;
   const area = job ? areaText(job) : null;
+  const onTimeRate = job?.onTimePayRate ?? 100;
+  const unpaidCount = job?.unpaidCount ?? 0;
 
   return (
     <Sheet
@@ -91,6 +93,20 @@ export function JobDetailSheet({
               ) : null}
               <Badge label={`모집 ${rolesLabel(job.roles)}`} tone="gray" icon="people-outline" />
             </View>
+          </View>
+
+          <View style={styles.trustCard}>
+            <View style={styles.trustIcon}>
+              <Ionicons name="shield-checkmark" size={20} color={color.green} />
+            </View>
+            <View style={{ flex: 1, gap: 3 }}>
+              <Text style={styles.trustTitle}>
+                정시입금 <Text style={styles.trustStrong}>{onTimeRate}%</Text> · 체불{' '}
+                <Text style={styles.trustStrong}>{unpaidCount}건</Text>
+              </Text>
+              <Text style={styles.trustSub}>최근 24개월 입금 이력 · 기술자 확인</Text>
+            </View>
+            <Badge label="안심 발주처" tone="green" icon="shield-checkmark" small />
           </View>
 
           <View style={styles.section}>
@@ -186,8 +202,9 @@ export function JobDetailSheet({
                   </Text>
                 </View>
                 <View style={styles.historyRow}>
+                  <Badge label={`정시입금 ${onTimeRate}%`} tone="green" small icon="shield-checkmark" />
+                  <Badge label={`체불 ${unpaidCount}건`} tone="green" small />
                   <Badge label="노쇼 0회" tone="green" small />
-                  <Badge label="임금체불 0건" tone="green" small />
                 </View>
               </View>
             </View>
@@ -246,6 +263,29 @@ const styles = StyleSheet.create({
   payValue: { fontSize: 30, fontWeight: '800', color: '#FFFFFF', letterSpacing: -1 },
   payUnit: { fontSize: 14, fontWeight: '700', color: '#D7E1EF' },
   payMeta: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 2 },
+
+  trustCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: color.greenSoft,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: '#BFEBDC',
+    paddingHorizontal: space.x3,
+    paddingVertical: 10,
+  },
+  trustIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  trustTitle: { fontSize: 13, fontWeight: '700', color: '#08694A' },
+  trustStrong: { fontSize: 15, fontWeight: '900', color: color.green },
+  trustSub: { fontSize: 10, fontWeight: '600', color: '#2E8A6B' },
 
   section: { gap: 3, marginTop: 2 },
   sectionTitle: { ...font.small, color: color.muted, fontWeight: '800', marginBottom: 4 },

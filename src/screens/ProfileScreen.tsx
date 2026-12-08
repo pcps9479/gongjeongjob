@@ -42,6 +42,28 @@ function TilePattern() {
   );
 }
 
+function ToggleSwitch({
+  value,
+  onChange,
+  accessibilityLabel,
+}: {
+  value: boolean;
+  onChange: (next: boolean) => void;
+  accessibilityLabel: string;
+}) {
+  return (
+    <Pressable
+      onPress={() => onChange(!value)}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: value }}
+      accessibilityLabel={accessibilityLabel}
+      style={({ pressed }) => [styles.toggleTrack, value && styles.toggleTrackOn, pressed && { opacity: 0.75 }]}
+    >
+      <View style={[styles.toggleKnob, value && styles.toggleKnobOn]} />
+    </Pressable>
+  );
+}
+
 function SettingRow({
   icon,
   label,
@@ -57,13 +79,8 @@ function SettingRow({
   onPress?: () => void;
   danger?: boolean;
 }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={!onPress}
-      accessibilityRole={onPress ? 'button' : undefined}
-      style={({ pressed }) => [styles.settingRow, pressed && onPress ? { opacity: 0.65 } : null]}
-    >
+  const content = (
+    <>
       <Ionicons name={icon} size={16} color={danger ? color.red : color.inkSoft} />
       <View style={{ flex: 1 }}>
         <Text style={[styles.settingLabel, danger && { color: color.red }]}>{label}</Text>
@@ -71,11 +88,32 @@ function SettingRow({
       </View>
       {right}
       {onPress ? <Ionicons name="chevron-forward" size={15} color={color.muted} /> : null}
+    </>
+  );
+
+  // onPress 가 없으면 Pressable 로 감싸지 않는다 — 안쪽 토글 스위치가 비활성 처리되지 않도록
+  if (!onPress) return <View style={styles.settingRow}>{content}</View>;
+
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.settingRow, pressed ? { opacity: 0.65 } : null]}
+    >
+      {content}
     </Pressable>
   );
 }
 
-export function ProfileScreen({ onNavigate, onOpenNotifications }: { onNavigate?: (tab: TabKey) => void; onOpenNotifications?: () => void }) {
+export function ProfileScreen({
+  onNavigate,
+  onOpenNotifications,
+  onComposeJob,
+}: {
+  onNavigate?: (tab: TabKey) => void;
+  onOpenNotifications?: () => void;
+  onComposeJob?: () => void;
+}) {
   const {
     profile,
     appliedIds,
@@ -88,6 +126,8 @@ export function ProfileScreen({ onNavigate, onOpenNotifications }: { onNavigate?
     unreadCount,
     signOut,
     exitGuest,
+    quietHours,
+    setQuietHours,
   } = useApp();
   const [editOpen, setEditOpen] = useState(false);
   const [businessEditOpen, setBusinessEditOpen] = useState(false);
@@ -180,7 +220,7 @@ export function ProfileScreen({ onNavigate, onOpenNotifications }: { onNavigate?
             <Divider />
             <SettingRow icon="refresh-outline" label="데모 데이터 초기화" danger onPress={handleReset} />
             <Divider />
-            <SettingRow icon="information-circle-outline" label="공정잡 프로토타입" right={<Text style={styles.version}>v1.4.0</Text>} />
+            <SettingRow icon="information-circle-outline" label="공정잡 프로토타입" right={<Text style={styles.version}>v1.5.0</Text>} />
           </View>
         </ScrollView>
 
@@ -349,7 +389,7 @@ export function ProfileScreen({ onNavigate, onOpenNotifications }: { onNavigate?
                 title="내가 등록한 공고"
                 caption="지원자 확인과 출역 확정은 공고 상세에서 진행해요"
                 right={
-                  <Pressable onPress={() => onNavigate?.('post')} style={styles.smallLink}>
+                  <Pressable onPress={() => onComposeJob?.()} style={styles.smallLink}>
                     <Text style={styles.smallLinkText}>공고 등록</Text>
                     <Ionicons name="add" size={12} color={color.accentDark} />
                   </Pressable>
@@ -381,7 +421,7 @@ export function ProfileScreen({ onNavigate, onOpenNotifications }: { onNavigate?
               ) : (
                 <View style={styles.emptyJobs}>
                   <Text style={styles.emptyJobsText}>아직 등록한 공고가 없어요. 첫 공고를 올려 인력을 모아보세요.</Text>
-                  <Pressable onPress={() => onNavigate?.('post')} style={styles.emptyJobsBtn}>
+                  <Pressable onPress={() => onComposeJob?.()} style={styles.emptyJobsBtn}>
                     <Text style={styles.emptyJobsBtnText}>공고 등록하기</Text>
                   </Pressable>
                 </View>
@@ -606,6 +646,22 @@ export function ProfileScreen({ onNavigate, onOpenNotifications }: { onNavigate?
             />
             <Divider />
             <SettingRow
+              icon="moon-outline"
+              label="야간 알림 끄기 (22:00~06:00)"
+              caption={quietHours ? '밤 10시부터 아침 6시까지 알림을 보내지 않아요' : '야간에도 알림을 받습니다'}
+              right={
+                <ToggleSwitch
+                  value={quietHours}
+                  onChange={(next) => {
+                    setQuietHours(next);
+                    showToast(next ? '야간 알림을 껐어요. 22:00~06:00에는 조용히 지냅니다.' : '야간 알림을 켰어요.');
+                  }}
+                  accessibilityLabel="야간 알림 끄기"
+                />
+              }
+            />
+            <Divider />
+            <SettingRow
               icon="document-text-outline"
               label="약관 및 정책"
               caption="이용약관 · 개인정보 처리방침 · 위치기반 서비스"
@@ -689,7 +745,7 @@ export function ProfileScreen({ onNavigate, onOpenNotifications }: { onNavigate?
             onPress={handleReset}
           />
           <Divider />
-          <SettingRow icon="information-circle-outline" label="공정잡 프로토타입" right={<Text style={styles.version}>v1.4.0 · Expo SDK 58</Text>} />
+          <SettingRow icon="information-circle-outline" label="공정잡 프로토타입" right={<Text style={styles.version}>v1.5.0 · Expo SDK 58</Text>} />
           <Divider />
           <SettingRow
             icon="log-out-outline"
@@ -950,6 +1006,18 @@ const styles = StyleSheet.create({
   settingLabel: { fontSize: 13, fontWeight: '600', color: color.ink },
   settingCaption: { fontSize: 10, fontWeight: '500', color: color.muted, marginTop: 2, lineHeight: 14 },
   version: { fontSize: 10.5, color: color.muted, fontWeight: '600' },
+
+  toggleTrack: {
+    width: 42,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: color.lineStrong,
+    padding: 3,
+    justifyContent: 'center',
+  },
+  toggleTrackOn: { backgroundColor: color.accent },
+  toggleKnob: { width: 18, height: 18, borderRadius: 9, backgroundColor: '#FFFFFF' },
+  toggleKnobOn: { alignSelf: 'flex-end' },
 
   reportList: { gap: 6, marginTop: 6 },
   reportItem: {

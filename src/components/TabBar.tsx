@@ -5,10 +5,10 @@ import { TabKey } from '../types';
 import type { IconName } from './ui';
 
 const TABS: { key: TabKey; label: string; icon: IconName; activeIcon: IconName }[] = [
-  { key: 'jobs', label: '일자리', icon: 'briefcase-outline', activeIcon: 'briefcase' },
-  { key: 'post', label: '공고등록', icon: 'megaphone-outline', activeIcon: 'megaphone' },
+  { key: 'jobs', label: '구인구직', icon: 'briefcase-outline', activeIcon: 'briefcase' },
+  { key: 'community', label: '커뮤니티·장터', icon: 'chatbubbles-outline', activeIcon: 'chatbubbles' },
   { key: 'calendar', label: '공수달력', icon: 'calendar-outline', activeIcon: 'calendar' },
-  { key: 'profile', label: '내 프로필', icon: 'person-outline', activeIcon: 'person' },
+  { key: 'profile', label: '내 정보', icon: 'person-outline', activeIcon: 'person' },
 ];
 
 export function TabBar({
@@ -30,6 +30,7 @@ export function TabBar({
             onPress={() => onChange(item.key)}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
+            accessibilityLabel={item.label}
             style={styles.item}
           >
             <View style={[styles.iconWrap, active && styles.iconWrapActive]}>

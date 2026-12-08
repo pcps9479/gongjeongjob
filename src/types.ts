@@ -100,6 +100,10 @@ export interface JobPost {
   contractorVerified: boolean;
   contractorRating: number;
   contractorDeals: number;
+  /** 최근 24개월 정시 입금률 (%) — 없으면 100 */
+  onTimePayRate?: number;
+  /** 최근 24개월 임금체불 건수 — 없으면 0 */
+  unpaidCount?: number;
   createdAt: string;
   isMine?: boolean;
 }
@@ -161,10 +165,66 @@ export interface ReviewItem {
   text: string;
 }
 
-export type TabKey = 'jobs' | 'post' | 'calendar' | 'profile';
+export type TabKey = 'jobs' | 'community' | 'calendar' | 'profile';
 
 /** 피드 상단 전환: 현장 공고 / 기술자 구직 자기소개 */
 export type FeedMode = 'jobs' | 'workers';
+
+/* ───────────── 커뮤니티 · 장터 ───────────── */
+
+/** 커뮤니티 글 분류 */
+export type CommunityCategory = '시공 질문' | '현장 팁' | '체불·노쇼 주의';
+
+export interface CommunityComment {
+  id: string;
+  author: string;
+  /** 예: '타일 기공 9년' */
+  authorBadge?: string;
+  body: string;
+  createdAt: string;
+  isMine?: boolean;
+}
+
+export interface CommunityPost {
+  id: string;
+  category: CommunityCategory;
+  /** 공정 태그 */
+  trade: TradeKind;
+  title: string;
+  body: string;
+  author: string;
+  authorBadge: string;
+  createdAt: string;
+  likes: number;
+  liked?: boolean;
+  comments: CommunityComment[];
+  isMine?: boolean;
+}
+
+/** 장터 거래 상태 */
+export type MarketStatus = '판매중' | '예약중' | '거래완료';
+
+/** 장터 물건 분류 */
+export type MarketCategory = '전동공구' | '타일·자재' | '마감재' | '기타';
+
+export interface MarketListing {
+  id: string;
+  title: string;
+  category: MarketCategory;
+  trade: TradeKind;
+  region: Region;
+  district: string;
+  /** 원 */
+  price: number;
+  negotiable?: boolean;
+  status: MarketStatus;
+  description: string;
+  seller: string;
+  sellerBadge: string;
+  createdAt: string;
+  views: number;
+  isMine?: boolean;
+}
 
 /* ───────────── 기술자 구직 자기소개 ───────────── */
 

@@ -10,26 +10,39 @@ import React, {
 } from 'react';
 import { normalizeTrade } from '../data/trades';
 import { buildSeedNotifications } from '../data/notifications';
+import { seedCommunityPosts, seedMarketListings } from '../data/community';
 import { seedJobs, seedProfile, seedShifts } from '../data/seed';
 import { seedWorkerIntros } from '../data/workerIntros';
 import {
   AppNotification,
+  CommunityCategory,
+  CommunityPost,
   FeedMode,
   JobPost,
+  MarketCategory,
+  MarketListing,
+  MarketStatus,
   NotificationKind,
+  Region,
   ReportItem,
   ReportReason,
   ReportTarget,
   ShiftEntry,
   TechnicianProfile,
   TradeFilter,
+  TradeKind,
   UserAccount,
   WorkerIntro,
 } from '../types';
 import { nowStamp, todayISO } from '../utils/date';
 
-const STORAGE_KEY = 'gongjeongjob.state.v4';
-const LEGACY_KEYS = ['gongjeongjob.state.v3', 'gongjeongjob.state.v2', 'tilejob.state.v1'];
+const STORAGE_KEY = 'gongjeongjob.state.v5';
+const LEGACY_KEYS = [
+  'gongjeongjob.state.v4',
+  'gongjeongjob.state.v3',
+  'gongjeongjob.state.v2',
+  'tilejob.state.v1',
+];
 
 interface PersistShape {
   myJobs: JobPost[];
@@ -45,6 +58,31 @@ interface PersistShape {
   myWorkerIntros: WorkerIntro[];
   /** 섭외·연락 요청을 보낸 기술자 자기소개 id */
   workerContacts: string[];
+  /** 커뮤니티 글 (시드 + 내가 쓴 글) */
+  communityPosts: CommunityPost[];
+  /** 공구·자재 장터 글 (시드 + 내가 쓴 글) */
+  marketListings: MarketListing[];
+  /** 야간 방해금지 (22:00~06:00 알림 끄기) */
+  quietHours: boolean;
+}
+
+export interface CommunityPostInput {
+  category: CommunityCategory;
+  trade: TradeKind;
+  title: string;
+  body: string;
+}
+
+export interface MarketListingInput {
+  title: string;
+  category: MarketCategory;
+  trade: TradeKind;
+  region: Region;
+  district: string;
+  price: number;
+  negotiable?: boolean;
+  description: string;
+  status: MarketStatus;
 }
 
 export interface ReportInput {
@@ -76,6 +114,16 @@ interface AppContextValue extends PersistShape {
   saveWorkerIntro: (intro: WorkerIntro) => void;
   isWorkerRequested: (workerId: string) => boolean;
   requestWorkerContact: (workerId: string) => void;
+  /** 커뮤니티 글 작성 */
+  addCommunityPost: (input: CommunityPostInput) => CommunityPost;
+  togglePostLike: (postId: string) => void;
+  addPostComment: (postId: string, body: string) => void;
+  /** 장터 글 작성 */
+  addMarketListing: (input: MarketListingInput) => MarketListing;
+  updateMarketStatus: (listingId: string, status: MarketStatus) => void;
+  /** 야간 방해금지 설정 */
+  quietHours: boolean;
+  setQuietHours: (next: boolean) => void;
   saveShift: (entry: ShiftEntry) => void;
   deleteShift: (id: string) => void;
   togglePaid: (id: string) => void;
@@ -159,6 +207,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [reports, setReports] = useState<ReportItem[]>([]);
   const [myWorkerIntros, setMyWorkerIntros] = useState<WorkerIntro[]>([]);
   const [workerContacts, setWorkerContacts] = useState<string[]>([]);
+  const [communityPosts, setCommunityPosts] = useState<CommunityPost[]>(seedCommunityPosts);
+  const [marketListings, setMarketListings] = useState<MarketListing[]>(seedMarketListings);
+  const [quietHours, setQuietHoursState] = useState(true);
   const [feedTrade, setFeedTrade] = useState<TradeFilter>('전체');
   const [feedMode, setFeedMode] = useState<FeedMode>('jobs');
   const [ready, setReady] = useState(false);
@@ -197,6 +248,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             setMyWorkerIntros(saved.myWorkerIntros.map(normalizeWorkerIntro));
           }
           if (Array.isArray(saved.workerContacts)) setWorkerContacts(saved.workerContacts);
+          if (Array.isArray(saved.communityPosts) && saved.communityPosts.length) {
+            setCommunityPosts(saved.communityPosts);
+          }
+          if (Array.isArray(saved.marketListings) && saved.marketListings.length) {
+            setMarketListings(saved.marketListings);
+          }
+          if (typeof saved.quietHours === 'boolean') setQuietHoursState(saved.quietHours);
         }
       } catch {
         // 저장소를 쓸 수 없는 환경(웹 시크릿 모드 등)에서는 메모리 상태만 사용
@@ -224,6 +282,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       reports,
       myWorkerIntros,
       workerContacts,
+      communityPosts,
+      marketListings,
+      quietHours,
     };
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(payload)).catch(() => undefined);
   }, [
@@ -239,6 +300,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     reports,
     myWorkerIntros,
     workerContacts,
+    communityPosts,
+    marketListings,
+    quietHours,
   ]);
 
   const jobs = useMemo(() => [...myJobs, ...seedJobs], [myJobs]);
@@ -280,6 +344,112 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const requestWorkerContact = useCallback((workerId: string) => {
     setWorkerContacts((prev) => (prev.includes(workerId) ? prev : [...prev, workerId]));
+  }, []);
+
+  /** 작성자 표기: 발주처는 업체명, 기술자는 이름 */
+  const authorName = account?.role === 'contractor'
+    ? account.businessName || account.name || profile.name
+    : account?.name || profile.name;
+  const authorBadge = account?.role === 'contractor'
+    ? '현장소장'
+    : `${profile.trades[0] ?? '타일'} ${profile.grade} ${profile.years}년`;
+
+  const addCommunityPost = useCallback(
+    (input: CommunityPostInput) => {
+      const post: CommunityPost = {
+        id: newId('cm'),
+        category: input.category,
+        trade: input.trade,
+        title: input.title.trim(),
+        body: input.body.trim(),
+        author: authorName,
+        authorBadge,
+        createdAt: nowStamp(),
+        likes: 0,
+        comments: [],
+        isMine: true,
+      };
+      setCommunityPosts((prev) => [post, ...prev]);
+      return post;
+    },
+    [authorBadge, authorName],
+  );
+
+  const togglePostLike = useCallback((postId: string) => {
+    setCommunityPosts((prev) =>
+      prev.map((post) =>
+        post.id === postId
+          ? {
+              ...post,
+              liked: !post.liked,
+              likes: Math.max(0, post.likes + (post.liked ? -1 : 1)),
+            }
+          : post,
+      ),
+    );
+  }, []);
+
+  const addPostComment = useCallback(
+    (postId: string, body: string) => {
+      const text = body.trim();
+      if (!text) return;
+      setCommunityPosts((prev) =>
+        prev.map((post) =>
+          post.id === postId
+            ? {
+                ...post,
+                comments: [
+                  ...post.comments,
+                  {
+                    id: newId('cmc'),
+                    author: authorName,
+                    authorBadge,
+                    body: text,
+                    createdAt: nowStamp(),
+                    isMine: true,
+                  },
+                ],
+              }
+            : post,
+        ),
+      );
+    },
+    [authorBadge, authorName],
+  );
+
+  const addMarketListing = useCallback(
+    (input: MarketListingInput) => {
+      const listing: MarketListing = {
+        id: newId('mk'),
+        title: input.title.trim(),
+        category: input.category,
+        trade: input.trade,
+        region: input.region,
+        district: input.district.trim() || '인근',
+        price: input.price,
+        negotiable: input.negotiable,
+        status: input.status,
+        description: input.description.trim(),
+        seller: authorName,
+        sellerBadge: authorBadge,
+        createdAt: nowStamp(),
+        views: 0,
+        isMine: true,
+      };
+      setMarketListings((prev) => [listing, ...prev]);
+      return listing;
+    },
+    [authorBadge, authorName],
+  );
+
+  const updateMarketStatus = useCallback((listingId: string, status: MarketStatus) => {
+    setMarketListings((prev) =>
+      prev.map((listing) => (listing.id === listingId ? { ...listing, status } : listing)),
+    );
+  }, []);
+
+  const setQuietHours = useCallback((next: boolean) => {
+    setQuietHoursState(next);
   }, []);
 
   const saveShift = useCallback((entry: ShiftEntry) => {
@@ -398,6 +568,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setReports([]);
     setMyWorkerIntros([]);
     setWorkerContacts([]);
+    setCommunityPosts(seedCommunityPosts);
+    setMarketListings(seedMarketListings);
     setNotifications(account ? buildSeedNotifications(account.role) : []);
     AsyncStorage.removeItem(STORAGE_KEY).catch(() => undefined);
     for (const key of LEGACY_KEYS) AsyncStorage.removeItem(key).catch(() => undefined);
@@ -422,11 +594,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       guest,
       notifications,
       reports,
+      communityPosts,
+      marketListings,
       unreadCount,
       feedTrade,
       setFeedTrade,
       feedMode,
       setFeedMode,
+      addCommunityPost,
+      togglePostLike,
+      addPostComment,
+      addMarketListing,
+      updateMarketStatus,
+      quietHours,
+      setQuietHours,
       isApplied,
       toggleApply,
       addJob,
@@ -466,9 +647,18 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       guest,
       notifications,
       reports,
+      communityPosts,
+      marketListings,
       unreadCount,
       feedTrade,
       feedMode,
+      addCommunityPost,
+      togglePostLike,
+      addPostComment,
+      addMarketListing,
+      updateMarketStatus,
+      quietHours,
+      setQuietHours,
       isApplied,
       toggleApply,
       addJob,

@@ -1,11 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { GestureResponderEvent, Pressable, StyleSheet, Text, View } from 'react-native';
-import { getTrade } from '../data/trades';
-import { color, font, radius, shadow, space } from '../theme';
+import { color, radius, shadow, space } from '../theme';
 import { WorkerIntro } from '../types';
 import { addDays, monthDay, todayISO } from '../utils/date';
 import { comma } from '../utils/format';
-import { SitePhoto } from './SitePhoto';
 import { Badge } from './ui';
 
 /** 출역 가능일 라벨: 오늘 / 이번 주 / 11/25부터 */
@@ -34,7 +32,6 @@ export function WorkerCard({
   onPress: () => void;
   onRequest: () => void;
 }) {
-  const trade = getTrade(worker.trades[0] ?? '타일');
   const today = todayISO();
   const photoCount = worker.photos.length;
 
@@ -49,75 +46,63 @@ export function WorkerCard({
         <View style={[styles.avatar, { backgroundColor: color.brand }]}>
           <Text style={styles.avatarText}>{worker.name.slice(0, 1)}</Text>
         </View>
-        <View style={{ flex: 1, gap: 3 }}>
+        <View style={{ flex: 1, gap: 2 }}>
           <View style={styles.nameRow}>
             <Text style={styles.name} numberOfLines={1}>
               {worker.name}
             </Text>
-            {worker.masked ? <Ionicons name="lock-closed" size={11} color={color.muted} /> : null}
+            {worker.masked ? <Ionicons name="lock-closed" size={10} color={color.muted} /> : null}
             <Badge label={worker.grade} tone="accent" small />
             {mine ? <Badge label="내 자기소개" tone="purple" small /> : null}
           </View>
+          {/* 1줄: 공정 · 경력 · 지역 */}
           <Text style={styles.sub} numberOfLines={1}>
-            {trade.key} · 경력 {worker.years}년 · {worker.regions.join('·') || '지역 협의'}
+            <Text style={{ fontWeight: '800', color: color.ink }}>{worker.trades.join('·')}</Text>
+            {' · 경력 '}
+            {worker.years}년 · {worker.regions.slice(0, 3).join('·') || '지역 협의'}
           </Text>
         </View>
         {photoCount > 0 ? (
-          <Badge label="시공사진 보유" tone="blue" icon="images" small />
+          <Badge label={`시공사진 ${photoCount}`} tone="blue" icon="images" small />
         ) : worker.verified ? (
           <Badge label="이력 인증" tone="green" icon="shield-checkmark" small />
         ) : null}
       </View>
 
-      <Text style={styles.headline} numberOfLines={3}>
-        {worker.headline}
-      </Text>
+      {/* 2줄: 희망 일당 */}
+      <View style={styles.payRow}>
+        <View style={styles.payTypeTag}>
+          <Text style={styles.payTypeText}>희망 일당</Text>
+        </View>
+        <Text style={styles.payValue}>{rateLabel(worker)}</Text>
+        <Text style={styles.headlineInline} numberOfLines={1}>
+          {worker.headline}
+        </Text>
+      </View>
 
-      <View style={styles.metaRow}>
-        <View style={styles.metaChip}>
-          <Ionicons name="calendar-outline" size={11} color={color.green} />
-          <Text style={[styles.metaText, { color: color.green }]}>
-            {availabilityLabel(worker, today)} 출역
-          </Text>
-        </View>
-        <View style={styles.metaChip}>
-          <Ionicons name="location-outline" size={11} color={color.inkSoft} />
-          <Text style={styles.metaText}>{worker.regions.slice(0, 3).join('·') || '지역 협의'}</Text>
-        </View>
-        <View style={[styles.metaChip, styles.rateChip]}>
-          <Ionicons name="cash-outline" size={11} color={color.accentDark} />
-          <Text style={[styles.metaText, { color: color.accentDark, fontWeight: '800' }]}>
-            {rateLabel(worker)}
-          </Text>
+      {/* 3줄: 신뢰 배지 */}
+      <View style={styles.trustRow}>
+        <Ionicons name="shield-checkmark" size={12} color={color.green} />
+        <Text style={styles.trustText}>
+          {worker.verified ? '이력 인증' : '이력 확인 중'} · 노쇼 <Text style={styles.trustStrong}>0회</Text> · 체불{' '}
+          <Text style={styles.trustStrong}>0건</Text>
+        </Text>
+        <View style={styles.ratingRow}>
+          <Ionicons name="star" size={10} color="#F5A524" />
+          <Text style={styles.rating}>{worker.rating.toFixed(1)}</Text>
+          <Text style={styles.deals}>· {worker.deals}건</Text>
         </View>
       </View>
 
-      {photoCount > 0 ? (
-        <View style={styles.photoRow}>
-          {worker.photos.slice(0, 3).map((photo) => (
-            <View key={photo.id} style={styles.photoCell}>
-              <SitePhoto tone={photo.tone} pattern={photo.pattern} icon={trade.icon} height={54} label={photo.part} />
-            </View>
-          ))}
-          {photoCount === 1 ? (
-            <View style={styles.photoHint}>
-              <Ionicons name="images-outline" size={12} color={color.muted} />
-              <Text style={styles.photoHintText}>시공사진 {photoCount}건</Text>
-            </View>
-          ) : (
-            <View style={styles.photoHint}>
-              <Ionicons name="images-outline" size={12} color={color.muted} />
-              <Text style={styles.photoHintText}>{photoCount}건</Text>
-            </View>
-          )}
-        </View>
-      ) : null}
-
+      {/* 4줄: 출역 가능일 · 핵심 조건 */}
       <View style={styles.footer}>
-        <View style={styles.footerLeft}>
-          <Ionicons name="construct-outline" size={12} color={color.muted} />
-          <Text style={styles.tools} numberOfLines={1}>
-            {worker.tools.length ? worker.tools.slice(0, 3).join(', ') : '공구 협의'}
+        <View style={styles.footerLine}>
+          <Ionicons name="calendar-outline" size={12.5} color={color.green} />
+          <Text style={styles.footerText} numberOfLines={1}>
+            <Text style={{ fontWeight: '800', color: color.green }}>{availabilityLabel(worker, today)} 출역</Text>
+            {' · '}
+            {worker.skills.slice(0, 2).join('·')}
+            {worker.tools.length ? ` · ${worker.tools[0]} 지참` : ''}
           </Text>
         </View>
         <Pressable
@@ -135,7 +120,7 @@ export function WorkerCard({
             color={requested ? color.green : '#FFFFFF'}
           />
           <Text style={[styles.requestText, requested && { color: color.green }]}>
-            {requested ? '섭외 요청함' : '섭외·연락 요청'}
+            {requested ? '요청함' : '섭외 요청'}
           </Text>
         </Pressable>
       </View>
@@ -149,61 +134,64 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: color.line,
-    padding: space.x4,
-    gap: space.x2,
+    paddingHorizontal: space.x4,
+    paddingVertical: space.x3,
+    gap: 7,
     ...shadow.card,
   },
   pressed: { transform: [{ scale: 0.994 }], opacity: 0.95 },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   avatar: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { fontSize: 15, fontWeight: '800', color: '#FFFFFF' },
+  avatarText: { fontSize: 14, fontWeight: '800', color: '#FFFFFF' },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap' },
-  name: { fontSize: 15, fontWeight: '800', color: color.ink, letterSpacing: -0.3 },
-  sub: { fontSize: 11, fontWeight: '600', color: color.muted },
-  headline: { ...font.body, fontSize: 13, lineHeight: 19, color: color.ink, fontWeight: '600' },
-  metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
-  metaChip: {
+  name: { fontSize: 14.5, fontWeight: '800', color: color.ink, letterSpacing: -0.3 },
+  sub: { fontSize: 10.5, fontWeight: '600', color: color.muted },
+
+  payRow: { flexDirection: 'row', alignItems: 'baseline', gap: 5 },
+  payTypeTag: {
+    backgroundColor: color.accentSoft,
+    paddingHorizontal: 5,
+    paddingVertical: 1.5,
+    borderRadius: 4,
+    alignSelf: 'center',
+  },
+  payTypeText: { fontSize: 9.5, fontWeight: '800', color: color.accentDark },
+  payValue: { fontSize: 15.5, fontWeight: '800', color: color.ink, letterSpacing: -0.3 },
+  headlineInline: { flex: 1, fontSize: 10.5, fontWeight: '600', color: color.muted },
+
+  trustRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
-    backgroundColor: color.surfaceAlt,
+    gap: 4,
+    backgroundColor: color.greenSoft,
     borderRadius: radius.xs,
     paddingHorizontal: 7,
-    paddingVertical: 4,
+    paddingVertical: 5,
   },
-  rateChip: { backgroundColor: color.accentSoft },
-  metaText: { fontSize: 10.5, fontWeight: '700', color: color.inkSoft },
-  photoRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  photoCell: { flex: 1, maxWidth: 96 },
-  photoHint: { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 2 },
-  photoHintText: { fontSize: 10, fontWeight: '700', color: color.muted },
-  footer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    borderTopWidth: 1,
-    borderTopColor: color.line,
-    paddingTop: space.x2,
-    marginTop: 1,
-  },
-  footerLeft: { flexDirection: 'row', alignItems: 'center', gap: 4, flex: 1 },
-  tools: { flex: 1, fontSize: 10.5, fontWeight: '600', color: color.muted },
+  trustText: { flex: 1, fontSize: 10.5, fontWeight: '700', color: '#08694A' },
+  trustStrong: { fontWeight: '900', color: color.green },
+  ratingRow: { flexDirection: 'row', alignItems: 'center', gap: 1.5 },
+  rating: { fontSize: 10.5, fontWeight: '800', color: '#2E8A6B' },
+  deals: { fontSize: 10, fontWeight: '600', color: '#2E8A6B' },
+
+  footer: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 1 },
+  footerLine: { flexDirection: 'row', alignItems: 'center', gap: 4, flex: 1 },
+  footerText: { flex: 1, fontSize: 10.5, fontWeight: '600', color: color.inkSoft },
   requestBtn: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    height: 32,
+    height: 30,
     paddingHorizontal: 11,
     borderRadius: radius.pill,
     backgroundColor: color.brand,
   },
   requestBtnDone: { backgroundColor: color.greenSoft, borderWidth: 1, borderColor: '#BFEBDC' },
-  requestText: { fontSize: 11.5, fontWeight: '800', color: '#FFFFFF' },
+  requestText: { fontSize: 11, fontWeight: '800', color: '#FFFFFF' },
 });
