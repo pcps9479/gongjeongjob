@@ -1,8 +1,10 @@
+import json
 import os
 import re
 import sys
 import threading
 import time
+import urllib.request
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
@@ -26,10 +28,61 @@ server = ThreadingHTTPServer(("127.0.0.1", PORT), partial(Handler, directory=DIS
 threading.Thread(target=server.serve_forever, daemon=True).start()
 
 BASE = os.environ.get("BASE_URL", f"http://127.0.0.1:{PORT}/gongjeongjob/")
+STAMP = str(int(time.time()))[-6:]
+
+SUPA = "https://auvvxrshohnyviglmnoh.supabase.co"
+SERVICE_KEY = os.environ.get("SERVICE_KEY", "")
+
+
+def admin(path, payload=None, method="POST"):
+    req = urllib.request.Request(
+        SUPA + path,
+        data=json.dumps(payload).encode() if payload is not None else None,
+        headers={
+            "apikey": SERVICE_KEY,
+            "Authorization": f"Bearer {SERVICE_KEY}",
+            "Content-Type": "application/json",
+            "Prefer": "return=representation",
+        },
+        method=method,
+    )
+    with urllib.request.urlopen(req) as res:
+        body = res.read().decode()
+        return json.loads(body) if body else None
+
+
+# 차단 E2E 용 임시 작성자/글 (실행 후 삭제)
+block_user_id = None
+BLOCK_POST_TITLE = f"차단 테스트 글 {STAMP}"
+if SERVICE_KEY:
+    created = admin(
+        "/auth/v1/admin/users",
+        {
+            "email": f"block{STAMP}@gongjeongjob.test",
+            "password": "test1234!",
+            "email_confirm": True,
+            "user_metadata": {"name": "차단테스트", "role": "technician"},
+        },
+    )
+    block_user_id = (created or {}).get("id")
+    if block_user_id:
+        admin(
+            "/rest/v1/community_posts",
+            [
+                {
+                    "author_id": block_user_id,
+                    "author_name": "차단테스트",
+                    "category": "현장 팁",
+                    "trade": "타일",
+                    "title": BLOCK_POST_TITLE,
+                    "body": "차단 기능 자동 검증용 게시글입니다.",
+                    "likes_count": 0,
+                }
+            ],
+        )
 OUT = "/workspace/downloads"
 os.makedirs(OUT, exist_ok=True)
 
-STAMP = str(int(time.time()))[-6:]
 EMAIL = f"e2e{STAMP}@gongjeongjob.test"
 PW = "test1234!"
 NAME = "테스트기공"
@@ -105,7 +158,7 @@ with sync_playwright() as p:
     shot("05-after-reload")
 
     # 신고 + 차단
-    REPORT_TITLE = "철거 현장 폐기물 처리 순서 공유합니다"
+    REPORT_TITLE = BLOCK_POST_TITLE
     if page.get_by_text(REPORT_TITLE).count():
         page.get_by_label(f"{REPORT_TITLE} 신고·차단").first.click()
         page.wait_for_timeout(800)
@@ -144,6 +197,13 @@ with sync_playwright() as p:
     back_to_auth = page.get_by_text("공정별 현장 구인·구직").count()
     print("8. back to auth after delete:", back_to_auth)
     shot("10-after-delete")
+
+    if block_user_id:
+        try:
+            admin(f"/auth/v1/admin/users/{block_user_id}", method="DELETE")
+            print("cleanup: temp author removed")
+        except Exception as exc:
+            print("cleanup failed:", exc)
 
     print("CONSOLE_ERRORS:", console_errors[:10])
     print("BAD_RESPONSES:", [b for b in bad_responses if "supabase" not in b[2]][:10])

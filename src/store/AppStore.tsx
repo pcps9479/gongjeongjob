@@ -40,7 +40,15 @@ import {
   upsertProfile,
   upsertTechnician,
 } from '../lib/db';
-import { authErrorMessage, oauthGuidance, SocialProvider, SUPABASE_PROJECT_REF, supabase } from '../lib/supabase';
+import { Platform } from 'react-native';
+import {
+  authErrorMessage,
+  isProviderEnabled,
+  oauthGuidance,
+  SocialProvider,
+  SUPABASE_PROJECT_REF,
+  supabase,
+} from '../lib/supabase';
 import {
   AppNotification,
   AuthProvider,
@@ -838,15 +846,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setAuthBusy(true);
     setAuthError(null);
     try {
-      const { error } = await supabase.auth.signInWithOAuth({
+      const label = provider === 'kakao' ? '카카오' : provider === 'google' ? '구글' : '네이버';
+      const enabled = provider === 'naver' ? false : await isProviderEnabled(provider);
+      if (!enabled) {
+        const message = oauthGuidance(provider);
+        setAuthError(message);
+        showToast(`${label} 로그인은 아직 준비 중이에요. 이메일 로그인을 이용해 주세요.`);
+        return { ok: false, error: message };
+      }
+      const { data, error } = await supabase.auth.signInWithOAuth({
         // Supabase 는 kakao/google 을 기본 제공합니다. 네이버는 별도 OAuth 중계가 필요합니다.
         provider: provider === 'naver' ? ('naver' as 'kakao') : provider,
         options: {
           redirectTo: 'https://pcps9479.github.io/gongjeongjob/',
+          skipBrowserRedirect: true,
           queryParams: role ? { role } : undefined,
         },
       });
+      // provider 미설정이면 여기서 오류가 나므로, 화면을 떠나지 않고 안내 문구를 보여준다
       if (error) throw error;
+      const url = data?.url;
+      if (!url) throw new Error('no oauth url');
+      if (Platform.OS === 'web') {
+        if (typeof window !== 'undefined') window.location.assign(url);
+      } else {
+        const { Linking } = await import('react-native');
+        await Linking.openURL(url);
+      }
       return { ok: true };
     } catch (error) {
       const message = oauthGuidance(provider);

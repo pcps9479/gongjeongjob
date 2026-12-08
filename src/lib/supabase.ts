@@ -67,6 +67,20 @@ export function oauthGuidance(provider: SocialProvider): string {
   return `${meta.label} 로그인이 아직 설정되지 않았어요. ${meta.consoleName}에서 Client ID/Secret 을 발급해 Supabase Dashboard > Authentication > Providers > ${meta.label} 에 입력하고, Redirect URL 에 ${OAUTH_CALLBACK_URL} 를 등록하면 바로 작동합니다. 그동안은 이메일 로그인을 이용해 주세요.`;
 }
 
+/** Supabase 프로젝트에서 실제로 켜져 있는 OAuth provider 인지 확인한다 */
+export async function isProviderEnabled(provider: string): Promise<boolean> {
+  try {
+    const response = await fetch(`${SUPABASE_URL}/auth/v1/settings`, {
+      headers: { apikey: SUPABASE_ANON_KEY },
+    });
+    if (!response.ok) return false;
+    const settings = (await response.json()) as { external?: Record<string, boolean> };
+    return Boolean(settings?.external?.[provider]);
+  } catch {
+    return false;
+  }
+}
+
 export function authErrorMessage(error: unknown): string {
   const raw = error as { message?: string; error_description?: string; status?: number } | null;
   const message = raw?.error_description || raw?.message || '알 수 없는 오류';
