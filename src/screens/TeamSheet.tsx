@@ -125,7 +125,7 @@ export function TeamSheet({
 
       {teamMembers.length && onOpenWorker ? (
         <Button
-          label="팀원 상세 보기"
+          label="기술자 찾기에서 보기"
           variant="outline"
           icon="people-outline"
           onPress={() => {

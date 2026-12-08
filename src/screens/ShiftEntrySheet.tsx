@@ -79,6 +79,10 @@ export function ShiftEntrySheet({
           return;
         }
       }
+      if (!sessionUserId) {
+        showToast('로그인하면 시공 사진을 서버에 저장할 수 있어요. 둘러보기 중에는 사진 없이 기록됩니다.');
+        return;
+      }
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         allowsMultipleSelection: true,
@@ -92,10 +96,6 @@ export function ShiftEntrySheet({
         ...picked.map((uri) => ({ uri })),
       ].slice(0, MAX_PROOF_PHOTOS);
       setPhotos(withLocal);
-      if (!sessionUserId) {
-        showToast('사진은 이 기기에만 보관돼요. 로그인하면 서버에 안전하게 저장됩니다.');
-        return;
-      }
       setUploading(true);
       const uploaded = [...withLocal];
       for (let i = 0; i < uploaded.length; i += 1) {

@@ -135,6 +135,7 @@ export function ProfileScreen({
     unblockUser,
     deleteAccount,
     teamMembers,
+    setFeedMode,
   } = useApp();
   const [editOpen, setEditOpen] = useState(false);
   const [businessEditOpen, setBusinessEditOpen] = useState(false);
@@ -872,6 +873,7 @@ export function ProfileScreen({
         onClose={() => setTeamOpen(false)}
         onOpenWorker={() => {
           setTeamOpen(false);
+          setFeedMode('workers');
           onNavigate?.('jobs');
         }}
       />
