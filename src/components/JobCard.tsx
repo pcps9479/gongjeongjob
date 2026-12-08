@@ -46,6 +46,7 @@ export function JobCard({
       <View style={styles.topRow}>
         <View style={styles.badges}>
           {job.isMine ? <Badge label="내가 등록" tone="purple" icon="create-outline" small /> : null}
+          {job.teamFirst ? <Badge label="팀 선공개" tone="amber" icon="star" small /> : null}
           <Badge label={job.trade} tone={trade.tone} icon={trade.icon} small />
           {job.workTypes.slice(0, 1).map((type) => (
             <Badge key={type} label={type} tone="navy" small />

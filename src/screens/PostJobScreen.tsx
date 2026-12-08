@@ -100,8 +100,18 @@ export function PostJobScreen({
   onDone?: () => void;
   initialMode?: 'job' | 'intro';
 }) {
-  const { profile, account, guest, addJob, showToast, setFeedTrade, myWorkerIntro, setFeedMode, workerIntros } =
-    useApp();
+  const {
+    profile,
+    account,
+    guest,
+    addJob,
+    showToast,
+    setFeedTrade,
+    myWorkerIntro,
+    setFeedMode,
+    workerIntros,
+    teamMembers,
+  } = useApp();
   const today = todayISO();
   const isTechnician = account?.role === 'technician';
 
@@ -138,6 +148,7 @@ export function PostJobScreen({
   const [conditions, setConditions] = useState<SiteConditions>(getTrade('타일').defaultConditions);
   const [siteChecks, setSiteChecks] = useState<string[]>([]);
   const [memo, setMemo] = useState('');
+  const [teamFirst, setTeamFirst] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
 
   const config = getTrade(trade);
@@ -226,11 +237,16 @@ export function PostJobScreen({
       contractorDeals: 1,
       createdAt: nowStamp(),
       isMine: true,
+      teamFirst: teamFirst && teamMembers.length > 0,
     };
 
     addJob(job);
     setFeedTrade(trade);
-    showToast(`${trade} 공고를 등록했어요. 일자리 피드 최상단에 올라갑니다.`);
+    showToast(
+      job.teamFirst
+        ? `${trade} 공고를 등록했어요. 내 팀 ${teamMembers.length}명에게 먼저 공개하고, 미충원 시 전체에 공개됩니다.`
+        : `${trade} 공고를 등록했어요. 일자리 피드 최상단에 올라갑니다.`,
+    );
     setTitle('');
     setDistrict('');
     setAmount('');
@@ -239,6 +255,7 @@ export function PostJobScreen({
     setSiteChecks([]);
     setHeads({ 기공: 1, 준기공: 0, 조공: 0 });
     setErrors({});
+    setTeamFirst(false);
     onDone?.();
   };
 
@@ -709,6 +726,62 @@ export function PostJobScreen({
           </View>
         </Section>
 
+        <Section title="공개 범위" caption="손발 맞은 팀에게 먼저 알리고, 미충원이면 전체에 공개해요">
+          <Pressable
+            testID="team-first-toggle"
+            onPress={() => {
+              if (!teamMembers.length) {
+                showToast('내 팀이 비어 있어요. 기술자 찾기에서 ⭐ 를 눌러 팀원을 먼저 담아주세요.');
+                return;
+              }
+              setTeamFirst((prev) => !prev);
+            }}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: teamFirst, disabled: teamMembers.length === 0 }}
+            accessibilityLabel="내 팀에게 먼저 공개"
+            style={({ pressed }) => [
+              styles.teamCard,
+              teamFirst && styles.teamCardOn,
+              teamMembers.length === 0 && { opacity: 0.6 },
+              pressed && { opacity: 0.8 },
+            ]}
+          >
+            <View style={styles.teamIcon}>
+              <Ionicons name="people" size={15} color={teamFirst ? '#FFFFFF' : color.amber} />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                <Text style={styles.teamTitle}>내 팀에게 먼저 공개</Text>
+                <Badge label={`내 팀 ${teamMembers.length}명`} tone={teamFirst ? 'green' : 'gray'} small />
+                {teamFirst ? <Badge label="팀 선공개" tone="amber" icon="star" small /> : null}
+              </View>
+              <Text style={styles.teamSub}>
+                {teamMembers.length
+                  ? `팀원 ${teamMembers.length}명에게 먼저 알림 → 지원하면 바로 확정, 미충원 시 전체 공고로 공개`
+                  : '팀원을 담으면 이 공고를 팀에게 먼저 보여줄 수 있어요'}
+              </Text>
+            </View>
+            <View style={[styles.teamSwitch, teamFirst && styles.teamSwitchOn]}>
+              <View style={[styles.teamKnob, teamFirst && styles.teamKnobOn]} />
+            </View>
+          </Pressable>
+
+          {teamFirst ? (
+            <View style={styles.teamFlow}>
+              {[
+                '① 팀원에게 공고 알림이 먼저 갑니다',
+                '② 팀원 지원·섭외 요청을 우선 확인',
+                '③ 남은 인원은 전체 기술자에게 공개',
+              ].map((step, index) => (
+                <View key={step} style={styles.teamStep}>
+                  <View style={[styles.teamStepDot, index === 0 && { backgroundColor: color.amber }]} />
+                  <Text style={styles.teamStepText}>{step}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+        </Section>
+
         <Section title="상세 메모" caption="자재 위치, 층수, 주의사항 등을 적어주세요">
           <TextInput
             value={memo}
@@ -1014,6 +1087,53 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   estimateText: { fontSize: 11.5, fontWeight: '700', color: color.purple },
+
+  teamCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: color.surfaceAlt,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: color.line,
+    paddingHorizontal: space.x3,
+    paddingVertical: 10,
+    marginTop: 6,
+  },
+  teamCardOn: { backgroundColor: color.amberSoft, borderColor: '#F8E0B6' },
+  teamIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: color.amberSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  teamTitle: { fontSize: 12.5, fontWeight: '800', color: color.ink },
+  teamSub: { fontSize: 10, lineHeight: 14, fontWeight: '600', color: color.muted },
+  teamSwitch: {
+    width: 42,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: color.lineStrong,
+    padding: 3,
+    justifyContent: 'center',
+  },
+  teamSwitchOn: { backgroundColor: color.accent },
+  teamKnob: { width: 18, height: 18, borderRadius: 9, backgroundColor: '#FFFFFF' },
+  teamKnobOn: { alignSelf: 'flex-end' },
+  teamFlow: {
+    backgroundColor: color.surfaceAlt,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: color.line,
+    padding: space.x3,
+    gap: 5,
+    marginTop: 8,
+  },
+  teamStep: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  teamStepDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: color.lineStrong },
+  teamStepText: { fontSize: 10.5, fontWeight: '600', color: color.inkSoft },
 
   checkGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 8, marginTop: 8 } as ViewStyle,
   checkRow: { width: '50%', flexDirection: 'row', alignItems: 'center', gap: 7, paddingRight: 4 },

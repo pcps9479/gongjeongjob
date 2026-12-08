@@ -1,16 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Sheet } from '../components/Sheet';
 import { Button, Chip, FieldLabel, Stepper } from '../components/ui';
 import { getTrade, TRADES } from '../data/trades';
-import { newId } from '../store/AppStore';
+import { newId, useApp } from '../store/AppStore';
 import { color, font, radius } from '../theme';
 import { ShiftEntry, ShiftStatus, TradeKind } from '../types';
 import { fullDateKo } from '../utils/date';
 import { comma } from '../utils/format';
 
 const STATUSES: ShiftStatus[] = ['예정', '확정', '완료'];
+const MAX_PROOF_PHOTOS = 3;
 
 export function ShiftEntrySheet({
   visible,
@@ -34,7 +36,10 @@ export function ShiftEntrySheet({
   const [status, setStatus] = useState<ShiftStatus>('예정');
   const [paid, setPaid] = useState(false);
   const [memo, setMemo] = useState('');
+  const [photos, setPhotos] = useState<{ uri: string; url?: string }[]>([]);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
+  const { uploadPhoto, showToast, sessionUserId } = useApp();
 
   useEffect(() => {
     if (!visible) return;
@@ -47,6 +52,7 @@ export function ShiftEntrySheet({
       setStatus(entry.status);
       setPaid(entry.paid);
       setMemo(entry.memo ?? '');
+      setPhotos((entry.photoUrls ?? []).map((url) => ({ uri: url, url })));
     } else {
       setSiteName('');
       setTrade('타일');
@@ -55,8 +61,61 @@ export function ShiftEntrySheet({
       setStatus('예정');
       setPaid(false);
       setMemo('');
+      setPhotos([]);
     }
   }, [visible, entry]);
+
+  /** 시공 사진 증빙 — 선택사항. 로그인 상태면 Storage 에 올리고 URL 로 보관한다. */
+  const pickPhoto = async () => {
+    if (photos.length >= MAX_PROOF_PHOTOS) {
+      showToast(`시공 사진은 최대 ${MAX_PROOF_PHOTOS}장까지 올릴 수 있어요.`);
+      return;
+    }
+    try {
+      if (Platform.OS !== 'web') {
+        const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!permission.granted) {
+          showToast('사진 접근 권한을 허용해야 시공 사진을 올릴 수 있어요.');
+          return;
+        }
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsMultipleSelection: true,
+        selectionLimit: MAX_PROOF_PHOTOS - photos.length,
+        quality: 0.6,
+      });
+      if (result.canceled) return;
+      const picked = result.assets.map((asset) => asset.uri).filter(Boolean);
+      const withLocal: { uri: string; url?: string }[] = [
+        ...photos,
+        ...picked.map((uri) => ({ uri })),
+      ].slice(0, MAX_PROOF_PHOTOS);
+      setPhotos(withLocal);
+      if (!sessionUserId) {
+        showToast('사진은 이 기기에만 보관돼요. 로그인하면 서버에 안전하게 저장됩니다.');
+        return;
+      }
+      setUploading(true);
+      const uploaded = [...withLocal];
+      for (let i = 0; i < uploaded.length; i += 1) {
+        const item = uploaded[i]!;
+        if (item.url) continue;
+        try {
+          const url = await uploadPhoto(item.uri);
+          uploaded[i] = { uri: url, url };
+        } catch {
+          // 업로드 실패 시에도 기록은 유지한다 (선택 항목)
+        }
+      }
+      setPhotos([...uploaded]);
+    } catch (pickError) {
+      showToast(`사진을 불러오지 못했어요: ${(pickError as Error).message}`);
+    } finally {
+      setUploading(false);
+    }
+  };
+
 
   const rate = Number(dayRate.replace(/[^0-9]/g, '') || '0');
   const amount = Math.round(shift * rate);
@@ -80,6 +139,7 @@ export function ShiftEntrySheet({
       status,
       paid,
       memo: memo.trim() || undefined,
+      photoUrls: photos.map((item) => item.url ?? item.uri).filter(Boolean),
     });
     onClose();
   };
@@ -188,6 +248,42 @@ export function ShiftEntrySheet({
       </Pressable>
 
       <View style={{ gap: 6 }}>
+        <FieldLabel label="시공 사진 증빙 (선택)" hint={`최대 ${MAX_PROOF_PHOTOS}장`} />
+        <Text style={styles.proofHint}>
+          사진을 올리지 않아도 공수 등록은 그대로 됩니다. 올린 사진은 날짜·현장 기록과 함께 보관되고 기록에 📷
+          증빙 배지가 붙습니다.
+        </Text>
+        <View style={styles.proofRow}>
+          {photos.map((item, index) => (
+            <View key={`${item.uri}-${index}`} style={styles.proofCell}>
+              <Image source={{ uri: item.uri }} style={styles.proofImage} resizeMode="cover" />
+              <Pressable
+                onPress={() => setPhotos((prev) => prev.filter((_, i) => i !== index))}
+                accessibilityRole="button"
+                accessibilityLabel="시공 사진 삭제"
+                hitSlop={6}
+                style={styles.proofRemove}
+              >
+                <Ionicons name="close" size={11} color="#FFFFFF" />
+              </Pressable>
+            </View>
+          ))}
+          {photos.length < MAX_PROOF_PHOTOS ? (
+            <Pressable
+              testID="shift-photo-picker"
+              onPress={() => void pickPhoto()}
+              accessibilityRole="button"
+              accessibilityLabel="시공 사진 증빙 올리기"
+              style={({ pressed }) => [styles.proofAdd, pressed && { opacity: 0.7 }]}
+            >
+              <Ionicons name={uploading ? 'cloud-upload' : 'camera-outline'} size={18} color={color.blue} />
+              <Text style={styles.proofAddText}>{uploading ? '올리는 중' : '사진 추가'}</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </View>
+
+      <View style={{ gap: 6 }}>
         <FieldLabel label="메모" />
         <TextInput
           value={memo}
@@ -251,6 +347,34 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   checkBoxOn: { backgroundColor: color.green, borderColor: color.green },
+  proofHint: { fontSize: 10, lineHeight: 15, fontWeight: '600', color: color.muted },
+  proofRow: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
+  proofCell: { width: 64, height: 64, borderRadius: radius.sm, overflow: 'hidden' },
+  proofImage: { width: '100%', height: '100%', backgroundColor: color.surfaceSunken },
+  proofRemove: {
+    position: 'absolute',
+    top: 3,
+    right: 3,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: 'rgba(16,24,40,0.72)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  proofAdd: {
+    width: 64,
+    height: 64,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: '#CFDCFF',
+    borderStyle: 'dashed',
+    backgroundColor: color.blueSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  proofAddText: { fontSize: 9, fontWeight: '700', color: color.blue },
   paidLabel: { fontSize: 13, fontWeight: '700', color: color.ink },
   paidHint: { ...font.tiny, color: color.muted, fontWeight: '600', marginTop: 1 },
 });

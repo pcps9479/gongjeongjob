@@ -1,12 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { PhotoViewer } from '../components/PhotoViewer';
 import { Badge, Button, SectionHeader } from '../components/ui';
 import { getTrade } from '../data/trades';
 import { useApp } from '../store/AppStore';
 import { color, font, radius, shadow, space } from '../theme';
 import { ShiftEntry, ShiftStatus, TradeKind } from '../types';
 import {
+  addDays,
   dayTone,
   fullDateKo,
   monthMatrix,
@@ -16,6 +18,7 @@ import {
   shiftMonth,
   todayISO,
   WEEKDAYS_KO,
+  weekdayKo,
 } from '../utils/date';
 import { comma, shiftAmount, shiftLabel } from '../utils/format';
 import { SettlementRequestSheet } from './SettlementRequestSheet';
@@ -34,7 +37,8 @@ function statusOf(entries: ShiftEntry[]): ShiftStatus {
 }
 
 export function ShiftCalendarScreen() {
-  const { shifts, saveShift, deleteShift, togglePaid, showToast } = useApp();
+  const { shifts, saveShift, deleteShift, togglePaid, showToast, myAvailableDates, isDateOpen, toggleAvailableDate, sessionUserId } =
+    useApp();
   const today = todayISO();
   const todayDate = parseISO(today);
 
@@ -44,6 +48,9 @@ export function ShiftCalendarScreen() {
   const [editingEntry, setEditingEntry] = useState<ShiftEntry | null>(null);
   const [unpaidOnly, setUnpaidOnly] = useState(false);
   const [settlementEntry, setSettlementEntry] = useState<ShiftEntry | null>(null);
+  const [viewer, setViewer] = useState<{ urls: string[]; title: string } | null>(null);
+  const weekDates = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(today, i)), [today]);
+  const openCount = weekDates.filter((date) => isDateOpen(date)).length;
 
   const byDate = useMemo(() => {
     const map = new Map<string, ShiftEntry[]>();
@@ -179,6 +186,57 @@ export function ShiftCalendarScreen() {
           </View>
         </View>
 
+        {/* 이번 주 빈 날짜 공개 (역매칭) */}
+        <View style={styles.reverseCard} testID="reverse-match">
+          <View style={styles.reverseHeader}>
+            <View style={styles.reverseIcon}>
+              <Ionicons name="flash" size={15} color={color.green} />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={styles.reverseTitle}>이번 주 빈 날짜 공개(역매칭)</Text>
+              <Text style={styles.reverseSub}>켜 둔 날짜에 발주처가 먼저 섭외 요청을 보냅니다</Text>
+            </View>
+            <Badge
+              label={`${openCount}일 공개`}
+              tone={openCount ? 'green' : 'gray'}
+              icon="flash"
+              small
+            />
+          </View>
+
+          <View style={styles.weekChips}>
+            {weekDates.map((date) => {
+              const on = isDateOpen(date);
+              const isToday = date === today;
+              return (
+                <Pressable
+                  key={date}
+                  testID={`slot-${date}`}
+                  onPress={() => toggleAvailableDate(date)}
+                  accessibilityRole="switch"
+                  accessibilityState={{ checked: on }}
+                  accessibilityLabel={`${fullDateKo(date)} 빈 날짜 공개`}
+                  style={({ pressed }) => [styles.weekChip, on && styles.weekChipOn, pressed && { opacity: 0.75 }]}
+                >
+                  <Text style={[styles.weekChipDay, on && { color: '#FFFFFF' }]}>
+                    {isToday ? '오늘' : weekdayKo(date)}
+                  </Text>
+                  <Text style={[styles.weekChipNum, on && { color: '#FFFFFF' }]}>{Number(date.slice(8, 10))}</Text>
+                  <View style={[styles.weekDot, on && styles.weekDotOn]} />
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <Text style={styles.reverseHint}>
+            {sessionUserId
+              ? openCount
+                ? `${myAvailableDates.slice(0, 3).join(', ')}${myAvailableDates.length > 3 ? ' 외' : ''} 공개 중 · '기술자 찾기'에 빈 날짜 배지가 붙어 바로 섭외 요청을 받습니다.`
+                : '빈 날짜를 켜면 기술자 찾기 카드에 12/10 가능 배지가 붙어 발주처가 바로 섭외할 수 있어요.'
+              : '로그인하면 빈 날짜를 공개하고 발주처 섭외 요청을 받을 수 있어요.'}
+          </Text>
+        </View>
+
         {/* 미수금 정산 도우미 */}
         <View style={styles.unpaidCard}>
           <Pressable
@@ -303,6 +361,11 @@ export function ShiftCalendarScreen() {
                       {parseISO(iso).getDate()}
                     </Text>
                     {isToday && !isSelected ? <View style={styles.todayDot} /> : null}
+                    {entries.some((e) => (e.photoUrls ?? []).length) ? (
+                      <View style={styles.photoDot}>
+                        <Ionicons name="camera" size={7} color={isSelected ? '#FFFFFF' : color.blue} />
+                      </View>
+                    ) : null}
                     {dayShift > 0 ? (
                       <View
                         style={[
@@ -383,6 +446,24 @@ export function ShiftCalendarScreen() {
                     </View>
 
                     {entry.memo ? <Text style={styles.entryMemo}>{entry.memo}</Text> : null}
+
+                    {(entry.photoUrls ?? []).length ? (
+                      <Pressable
+                        testID={`proof-${entry.id}`}
+                        onPress={() => setViewer({ urls: entry.photoUrls ?? [], title: `${entry.siteName} 시공 증빙` })}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${entry.siteName} 시공 사진 증빙 크게 보기`}
+                        style={({ pressed }) => [styles.proofRow, pressed && { opacity: 0.8 }]}
+                      >
+                        {(entry.photoUrls ?? []).slice(0, 3).map((url) => (
+                          <Image key={url} source={{ uri: url }} style={styles.proofThumb} resizeMode="cover" />
+                        ))}
+                        <View style={styles.proofBadge}>
+                          <Ionicons name="camera" size={11} color={color.blue} />
+                          <Text style={styles.proofBadgeText}>증빙 {(entry.photoUrls ?? []).length}장</Text>
+                        </View>
+                      </Pressable>
+                    ) : null}
 
                     <View style={styles.entryActions}>
                       <View style={[styles.statusTag, { backgroundColor: tone.bg }]}>
@@ -477,6 +558,10 @@ export function ShiftCalendarScreen() {
       />
 
       <SettlementRequestSheet entry={settlementEntry} onClose={() => setSettlementEntry(null)} />
+
+      {viewer ? (
+        <PhotoViewer urls={viewer.urls} title={viewer.title} onClose={() => setViewer(null)} />
+      ) : null}
     </View>
   );
 }
@@ -525,6 +610,59 @@ const styles = StyleSheet.create({
   },
   tradePillText: { fontSize: 10, fontWeight: '800', color: '#E4ECF8' },
   tradeEmpty: { fontSize: 10, fontWeight: '600', color: '#9FB0C7' },
+
+  reverseCard: {
+    backgroundColor: color.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: '#BFEBDC',
+    padding: space.x3,
+    gap: 10,
+  },
+  reverseHeader: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  reverseIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: color.greenSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  reverseTitle: { fontSize: 13, fontWeight: '800', color: color.ink },
+  reverseSub: { fontSize: 10, fontWeight: '600', color: color.muted },
+  weekChips: { flexDirection: 'row', gap: 5 },
+  weekChip: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 1,
+    paddingVertical: 7,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: color.line,
+    backgroundColor: color.surfaceAlt,
+  },
+  weekChipOn: { backgroundColor: color.green, borderColor: color.green },
+  weekChipDay: { fontSize: 9.5, fontWeight: '800', color: color.muted },
+  weekChipNum: { fontSize: 13.5, fontWeight: '800', color: color.ink },
+  weekDot: { width: 4, height: 4, borderRadius: 2, backgroundColor: color.lineStrong, marginTop: 1 },
+  weekDotOn: { backgroundColor: '#FFFFFF' },
+  reverseHint: { fontSize: 10, lineHeight: 15, fontWeight: '600', color: color.inkSoft },
+
+  photoDot: { position: 'absolute', top: 2, left: 4 },
+  proofRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  proofThumb: { width: 34, height: 34, borderRadius: radius.xs, backgroundColor: color.surfaceSunken },
+  proofBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: color.blueSoft,
+    borderWidth: 1,
+    borderColor: '#CFDCFF',
+    borderRadius: radius.pill,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+  },
+  proofBadgeText: { fontSize: 9.5, fontWeight: '800', color: color.blue },
 
   calendarCard: {
     backgroundColor: color.surface,

@@ -70,6 +70,7 @@ export function JobDetailSheet({
         <>
           <View style={styles.badgeRow}>
             {job.isMine ? <Badge label="내가 등록한 공고" tone="purple" icon="create-outline" /> : null}
+            {job.teamFirst ? <Badge label="팀 선공개" tone="amber" icon="star" /> : null}
             <Badge label={job.trade} tone={trade ? trade.tone : 'navy'} icon={trade ? trade.icon : 'grid-outline'} />
             {job.workTypes.map((type) => (
               <Badge key={type} label={type} tone="navy" />
@@ -110,6 +111,15 @@ export function JobDetailSheet({
             </View>
             <Badge label="안심 발주처" tone="green" icon="shield-checkmark" small />
           </View>
+
+          {job.teamFirst ? (
+            <View style={styles.teamFirstNote}>
+              <Ionicons name="star" size={13} color={color.amber} />
+              <Text style={styles.teamFirstText}>
+                내 팀에게 먼저 공개된 공고예요. 팀원이 지원·확정되면 남은 인원만 전체에 공개됩니다.
+              </Text>
+            </View>
+          ) : null}
 
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>현장 정보</Text>
@@ -296,6 +306,18 @@ const styles = StyleSheet.create({
   trustStrong: { fontSize: 15, fontWeight: '900', color: color.green },
   trustSub: { fontSize: 10, fontWeight: '600', color: '#2E8A6B' },
 
+  teamFirstNote: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: color.amberSoft,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderColor: '#F8E0B6',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  teamFirstText: { flex: 1, fontSize: 10.5, lineHeight: 15, fontWeight: '600', color: '#7A4A0B' },
   section: { gap: 3, marginTop: 2 },
   sectionTitle: { ...font.small, color: color.muted, fontWeight: '800', marginBottom: 4 },
 

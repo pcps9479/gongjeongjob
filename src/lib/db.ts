@@ -90,6 +90,7 @@ interface JobConditions {
   contractorVerified?: boolean;
   contractorRating?: number;
   contractorDeals?: number;
+  teamFirst?: boolean;
 }
 
 export function jobFromRow(row: JobRow): JobPost {
@@ -124,6 +125,7 @@ export function jobFromRow(row: JobRow): JobPost {
     unpaidCount: row.unpaid_count ?? 0,
     createdAt: toStamp(row.created_at),
     isMine: undefined,
+    teamFirst: extra.teamFirst ?? false,
   };
 }
 
@@ -157,6 +159,7 @@ export function jobToRow(job: JobPost, authorId: string) {
       contractorVerified: job.contractorVerified,
       contractorRating: job.contractorRating,
       contractorDeals: job.contractorDeals,
+      teamFirst: job.teamFirst ?? false,
     } satisfies JobConditions),
     is_urgent: false,
     ontime_rate: job.onTimePayRate ?? 100,
@@ -209,6 +212,7 @@ interface TechnicianExtra {
   photos?: WorkerPhoto[];
   urgentToday?: boolean;
   urgentTomorrow?: boolean;
+  availableDates?: string[];
   rating?: number;
   deals?: number;
 }
@@ -239,6 +243,7 @@ export function technicianFromRow(row: TechnicianRow): WorkerIntro {
     photos: Array.isArray(extra.photos) ? extra.photos : [],
     urgentToday: extra.urgentToday ?? false,
     urgentTomorrow: extra.urgentTomorrow ?? false,
+    availableDates: Array.isArray(extra.availableDates) ? extra.availableDates : [],
     createdAt: toStamp(row.created_at),
   } as WorkerIntro;
 }
@@ -261,6 +266,7 @@ export function technicianToRow(intro: WorkerIntro, authorId: string) {
       photos: intro.photos,
       urgentToday: intro.urgentToday ?? false,
       urgentTomorrow: intro.urgentTomorrow ?? false,
+      availableDates: intro.availableDates ?? [],
       rating: intro.rating,
       deals: intro.deals,
     } satisfies TechnicianExtra),
@@ -498,6 +504,7 @@ export interface CalendarRow {
   trade: string | null;
   status: string | null;
   memo: string | null;
+  photo_urls: string[] | null;
   created_at: string | null;
 }
 
@@ -512,6 +519,7 @@ function shiftFromRow(row: CalendarRow): ShiftEntry {
     status: (row.status ?? '예정') as ShiftStatus,
     paid: row.paid ?? false,
     memo: row.memo ?? undefined,
+    photoUrls: Array.isArray(row.photo_urls) ? row.photo_urls : [],
   };
 }
 
@@ -537,6 +545,7 @@ export async function upsertCalendar(entry: ShiftEntry, userId: string): Promise
     trade: entry.trade,
     status: entry.status,
     memo: entry.memo ?? null,
+    photo_urls: entry.photoUrls ?? [],
   };
   const isRemote = /^[0-9a-f]{8}-[0-9a-f]{4}-/.test(entry.id);
   if (isRemote) {
@@ -643,6 +652,99 @@ export async function updateAccountMeta(patch: Record<string, unknown>): Promise
   const { error: updateError } = await supabase.auth.updateUser({ data: { ...current, ...cleaned } });
   if (updateError) throw updateError;
 }
+/* ─────────────────── 역매칭 · 내 팀 · 섭외 요청 (v1.7.0) ─────────────────── */
+
+export interface SlotRow {
+  user_id: string;
+  work_date: string;
+}
+
+/** 향후 빈 날짜 공개(역매칭) — 공개 읽기라 발주처가 기술자 빈 날짜를 볼 수 있다 */
+export async function fetchAvailableSlots(): Promise<SlotRow[]> {
+  const today = new Date();
+  const pad = (n: number) => `${n}`.padStart(2, '0');
+  const from = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+  const { data, error } = await supabase
+    .from('available_slots')
+    .select('user_id,work_date')
+    .gte('work_date', from)
+    .limit(2000);
+  if (error) throw error;
+  return (data ?? []) as SlotRow[];
+}
+
+export async function setAvailableSlot(userId: string, workDate: string, open: boolean): Promise<void> {
+  if (open) {
+    const { error } = await supabase
+      .from('available_slots')
+      .upsert({ user_id: userId, work_date: workDate }, { onConflict: 'user_id,work_date' });
+    if (error) throw error;
+    return;
+  }
+  const { error } = await supabase
+    .from('available_slots')
+    .delete()
+    .eq('user_id', userId)
+    .eq('work_date', workDate);
+  if (error) throw error;
+}
+
+export interface TeamFavoriteRow {
+  technician_id: string;
+  technician_name: string | null;
+}
+
+export async function fetchTeamFavorites(ownerId: string): Promise<TeamFavoriteRow[]> {
+  const { data, error } = await supabase
+    .from('team_favorites')
+    .select('technician_id,technician_name')
+    .eq('owner_id', ownerId)
+    .order('created_at', { ascending: true });
+  if (error) throw error;
+  return (data ?? []) as TeamFavoriteRow[];
+}
+
+export async function addTeamFavorite(ownerId: string, technicianId: string, name?: string): Promise<void> {
+  const { error } = await supabase
+    .from('team_favorites')
+    .upsert(
+      { owner_id: ownerId, technician_id: technicianId, technician_name: name ?? null },
+      { onConflict: 'owner_id,technician_id' },
+    );
+  if (error) throw error;
+}
+
+export async function removeTeamFavorite(ownerId: string, technicianId: string): Promise<void> {
+  const { error } = await supabase
+    .from('team_favorites')
+    .delete()
+    .eq('owner_id', ownerId)
+    .eq('technician_id', technicianId);
+  if (error) throw error;
+}
+
+export async function insertScoutRequest(input: {
+  contractorId: string;
+  technicianId: string;
+  technicianUserId?: string | null;
+  technicianName?: string;
+  jobId?: string;
+  jobTitle?: string;
+  message?: string;
+}): Promise<void> {
+  const { error } = await supabase.from('scout_requests').insert({
+    contractor_id: input.contractorId,
+    technician_id: input.technicianId,
+    technician_user_id: input.technicianUserId ?? null,
+    technician_name: input.technicianName ?? null,
+    job_id: input.jobId ?? null,
+    job_title: input.jobTitle ?? null,
+    message: input.message ?? null,
+    status: 'sent',
+  });
+  if (error) throw error;
+}
+
 /* ─────────────────────── Storage ─────────────────────── */
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;

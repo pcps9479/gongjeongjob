@@ -13,6 +13,7 @@ import { AdInquirySheet } from './AdInquirySheet';
 import { ContractorEditSheet } from './ContractorEditSheet';
 import { ProfileEditSheet } from './ProfileEditSheet';
 import { ReportSheet } from './ReportSheet';
+import { TeamSheet } from './TeamSheet';
 
 const TONE_BG: Record<PortfolioItem['tone'], string> = {
   navy: '#1B2C47',
@@ -133,6 +134,7 @@ export function ProfileScreen({
     blockedUsers,
     unblockUser,
     deleteAccount,
+    teamMembers,
   } = useApp();
   const [editOpen, setEditOpen] = useState(false);
   const [businessEditOpen, setBusinessEditOpen] = useState(false);
@@ -141,6 +143,7 @@ export function ProfileScreen({
   const [termsDoc, setTermsDoc] = useState<TermsKey | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
   const [adOpen, setAdOpen] = useState(false);
+  const [teamOpen, setTeamOpen] = useState(false);
   const [logoutArmed, setLogoutArmed] = useState(false);
   const [switchArmed, setSwitchArmed] = useState(false);
   const [deleteArmed, setDeleteArmed] = useState(false);
@@ -265,7 +268,7 @@ export function ProfileScreen({
             <Divider />
             <SettingRow icon="refresh-outline" label="데모 데이터 초기화" danger onPress={handleReset} />
             <Divider />
-            <SettingRow icon="information-circle-outline" label="공정잡" right={<Text style={styles.version}>v1.6.0</Text>} />
+            <SettingRow icon="information-circle-outline" label="공정잡" right={<Text style={styles.version}>v1.7.0</Text>} />
           </View>
         </ScrollView>
 
@@ -691,6 +694,14 @@ export function ProfileScreen({
             />
             <Divider />
             <SettingRow
+              icon="people-outline"
+              label={`내 팀 (${teamMembers.length}명)`}
+              caption="손발 맞은 기술자를 모아 새 공고를 먼저 공개해요"
+              right={<Badge label={`${teamMembers.length}명`} tone={teamMembers.length ? 'amber' : 'gray'} small />}
+              onPress={() => setTeamOpen(true)}
+            />
+            <Divider />
+            <SettingRow
               icon="moon-outline"
               label="야간 알림 끄기 (22:00~06:00)"
               caption={quietHours ? '밤 10시부터 아침 6시까지 알림을 보내지 않아요' : '야간에도 알림을 받습니다'}
@@ -823,7 +834,7 @@ export function ProfileScreen({
             onPress={handleReset}
           />
           <Divider />
-          <SettingRow icon="information-circle-outline" label="공정잡" right={<Text style={styles.version}>v1.6.0 · Expo SDK 58</Text>} />
+          <SettingRow icon="information-circle-outline" label="공정잡" right={<Text style={styles.version}>v1.7.0 · Expo SDK 58</Text>} />
           <Divider />
           <SettingRow
             icon="person-remove-outline"
@@ -856,6 +867,14 @@ export function ProfileScreen({
         defaultTarget={isContractor ? 'worker' : 'contractor'}
       />
       <AdInquirySheet visible={adOpen} onClose={() => setAdOpen(false)} />
+      <TeamSheet
+        visible={teamOpen}
+        onClose={() => setTeamOpen(false)}
+        onOpenWorker={() => {
+          setTeamOpen(false);
+          onNavigate?.('jobs');
+        }}
+      />
     </View>
   );
 }

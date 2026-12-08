@@ -7,7 +7,7 @@ import { availabilityLabel } from '../components/WorkerCard';
 import { getTrade } from '../data/trades';
 import { color, font, radius, space } from '../theme';
 import { WorkerIntro } from '../types';
-import { addDays, fullDateKo, monthDay, todayISO } from '../utils/date';
+import { addDays, fullDateKo, monthDay, todayISO, weekdayKo } from '../utils/date';
 import { comma } from '../utils/format';
 
 /** 출역 가능 기간 문구: '11월 20일 (목) ~ 11월 26일 (수)' */
@@ -22,14 +22,18 @@ export function WorkerDetailSheet({
   worker,
   requested,
   mine,
+  teamMember,
   onClose,
   onRequest,
+  onToggleTeam,
 }: {
   worker: WorkerIntro | null;
   requested: boolean;
   mine?: boolean;
+  teamMember?: boolean;
   onClose: () => void;
   onRequest: () => void;
+  onToggleTeam?: () => void;
 }) {
   const trade = worker ? getTrade(worker.trades[0] ?? '타일') : null;
   const today = todayISO();
@@ -51,14 +55,28 @@ export function WorkerDetailSheet({
                 </Text>
               </View>
             ) : null}
-            <Button
-              label={requested ? '섭외 요청 보냄 · 다시 요청하기' : '섭외·연락 요청'}
-              accessibilityLabel="섭외 요청 보내기"
-              icon={requested ? 'checkmark-circle' : 'send'}
-              variant={requested ? 'outline' : 'primary'}
-              size="lg"
-              onPress={onRequest}
-            />
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {onToggleTeam && !mine ? (
+                <Button
+                  label={teamMember ? '내 팀 해제' : '내 팀 추가'}
+                  accessibilityLabel={teamMember ? '내 팀에서 해제' : '내 팀에 추가'}
+                  icon={teamMember ? 'star' : 'star-outline'}
+                  variant="outline"
+                  size="lg"
+                  onPress={onToggleTeam}
+                  style={{ flex: 1 }}
+                />
+              ) : null}
+              <Button
+                label={requested ? '섭외 요청 보냄 · 다시 요청하기' : '섭외·연락 요청'}
+                accessibilityLabel="섭외 요청 보내기"
+                icon={requested ? 'checkmark-circle' : 'send'}
+                variant={requested ? 'outline' : 'primary'}
+                size="lg"
+                onPress={onRequest}
+                style={{ flex: 1.4 }}
+              />
+            </View>
             <View style={styles.footerNote}>
               <Ionicons name="lock-closed-outline" size={11} color={color.muted} />
               <Text style={styles.footerNoteText}>
@@ -86,6 +104,28 @@ export function WorkerDetailSheet({
           <View style={styles.quoteCard}>
             <Ionicons name="chatbox-ellipses" size={14} color={color.accentDark} />
             <Text style={styles.quote}>{worker.headline}</Text>
+          </View>
+
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>이번 주 빈 날짜</Text>
+              <Text style={styles.sectionCount}>{(worker.availableDates ?? []).length}일 공개</Text>
+            </View>
+            {(worker.availableDates ?? []).length ? (
+              <View style={styles.chipWrap}>
+                {(worker.availableDates ?? []).slice(0, 7).map((date) => (
+                  <View key={date} style={[styles.chip, styles.dateChip]}>
+                    <Ionicons name="flash" size={11} color={color.green} />
+                    <Text style={[styles.chipText, { color: '#08694A' }]}>
+                      {date === today ? '오늘' : `${monthDay(date)}(${weekdayKo(date)})`} 가능
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            ) : (
+              <Text style={styles.emptyText}>공개한 빈 날짜가 없어요. 섭외 요청으로 일정을 조율할 수 있습니다.</Text>
+            )}
+            <Text style={styles.sectionSub}>역매칭 · 기술자가 공수달력에서 공개한 날짜</Text>
           </View>
 
           <View style={styles.section}>
@@ -214,6 +254,7 @@ const styles = StyleSheet.create({
   sectionSub: { fontSize: 11, fontWeight: '800', color: color.muted, marginTop: 4 },
   sectionCount: { fontSize: 11, fontWeight: '800', color: color.muted },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
+  dateChip: { backgroundColor: color.greenSoft, borderColor: '#BFEBDC' },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',

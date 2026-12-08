@@ -108,6 +108,8 @@ export interface JobPost {
   unpaidCount?: number;
   createdAt: string;
   isMine?: boolean;
+  /** 내 팀에게 먼저 공개한 공고 (팀 선공개) */
+  teamFirst?: boolean;
 }
 
 export interface ShiftEntry {
@@ -124,6 +126,8 @@ export interface ShiftEntry {
   status: ShiftStatus;
   paid: boolean;
   memo?: string;
+  /** 시공 사진 증빙 (선택) — Supabase Storage images 버킷 URL */
+  photoUrls?: string[];
 }
 
 export interface TechnicianProfile {
@@ -286,6 +290,8 @@ export interface WorkerIntro {
   urgentToday?: boolean;
   /** 내일 긴급 출역 ON/OFF */
   urgentTomorrow?: boolean;
+  /** 향후 7일 중 출역 가능한 빈 날짜 (역매칭) — YYYY-MM-DD */
+  availableDates?: string[];
   createdAt: string;
   isMine?: boolean;
 }

@@ -16,6 +16,7 @@ import { daysUntil, expectedDayPay, rolesLabel } from '../utils/format';
 import { JobDetailSheet } from './JobDetailSheet';
 import { ReportSheet } from './ReportSheet';
 import { UrgentMatchSheet } from './UrgentMatchSheet';
+import { TeamSheet } from './TeamSheet';
 import { WorkerDetailSheet } from './WorkerDetailSheet';
 import { WorkerIntroSheet } from './WorkerIntroSheet';
 
@@ -164,6 +165,9 @@ export function JobsScreen({
     requestWorkerContact,
     saveWorkerIntro,
     blockUser,
+    teamMembers,
+    isTeamMember,
+    toggleTeamMember,
   } = useApp();
   const today = todayISO();
 
@@ -177,6 +181,8 @@ export function JobsScreen({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedWorkerId, setSelectedWorkerId] = useState<string | null>(null);
   const [reportOpen, setReportOpen] = useState(false);
+  const [teamOpen, setTeamOpen] = useState(false);
+  const [availableOnly, setAvailableOnly] = useState(false);
   const [introOpen, setIntroOpen] = useState(false);
   const [urgentOpen, setUrgentOpen] = useState(false);
 
@@ -234,19 +240,20 @@ export function JobsScreen({
     const list = tradeWorkers.filter((worker) => {
       if (region !== '전체' && !worker.regions.includes(region)) return false;
       if (role !== '전체' && worker.grade !== role) return false;
+      if (availableOnly && !(worker.availableDates ?? []).some((date) => date >= today)) return false;
       return true;
     });
     return list.sort((a, b) =>
       sort === 'pay' ? (b.dayRate ?? 0) - (a.dayRate ?? 0) : b.createdAt.localeCompare(a.createdAt),
     );
-  }, [tradeWorkers, region, role, sort]);
+  }, [tradeWorkers, region, role, availableOnly, sort, today]);
 
   const selected = useMemo(() => jobs.find((j) => j.id === selectedId) ?? null, [jobs, selectedId]);
   const selectedWorker = useMemo(
     () => workerIntros.find((w) => w.id === selectedWorkerId) ?? null,
     [workerIntros, selectedWorkerId],
   );
-  const hasFilter = region !== '전체' || role !== '전체' || urgentOnly;
+  const hasFilter = region !== '전체' || role !== '전체' || urgentOnly || availableOnly;
   const activeTrade = feedTrade === '전체' ? null : getTrade(feedTrade);
 
   const regionCounts = useMemo(() => {
@@ -264,6 +271,7 @@ export function JobsScreen({
     setRegion('전체');
     setRole('전체');
     setUrgentOnly(false);
+    setAvailableOnly(false);
   };
 
   const changeTrade = (next: TradeFilter) => {
@@ -305,7 +313,7 @@ export function JobsScreen({
       showToast(`${worker.name}님에게 이미 섭외 요청을 보냈어요. 수락을 기다리는 중입니다.`);
       return;
     }
-    requestWorkerContact(worker.id);
+    requestWorkerContact(worker);
     showToast(`${worker.name}님에게 섭외·연락 요청을 보냈어요. 수락하면 연락처가 열립니다.`);
   };
 
@@ -401,6 +409,19 @@ export function JobsScreen({
               <Text style={[styles.urgentToggleText, urgentOnly && styles.urgentToggleTextOn]}>긴급만</Text>
             </Pressable>
           )}
+          {isWorkers ? (
+            <Pressable
+              testID="filter-available"
+              onPress={() => setAvailableOnly((prev) => !prev)}
+              accessibilityRole="switch"
+              accessibilityState={{ checked: availableOnly }}
+              accessibilityLabel="빈 날짜 가능한 기술자만 보기"
+              style={({ pressed }) => [styles.availableToggle, availableOnly && styles.availableToggleOn, pressed && { opacity: 0.75 }]}
+            >
+              <Ionicons name="flash" size={11} color={availableOnly ? '#FFFFFF' : color.green} />
+              <Text style={[styles.availableToggleText, availableOnly && styles.availableToggleTextOn]}>빈 날짜</Text>
+            </Pressable>
+          ) : null}
           {!isWorkers ? (
             <Pressable
               testID="urgent-match-entry"
@@ -483,6 +504,27 @@ export function JobsScreen({
               </View>
             ) : null}
 
+            <Pressable
+              testID="my-team-entry"
+              onPress={() => setTeamOpen(true)}
+              accessibilityRole="button"
+              accessibilityLabel={`내 팀 ${teamMembers.length}명 보기`}
+              style={({ pressed }) => [styles.teamCard, pressed && { opacity: 0.86 }]}
+            >
+              <View style={styles.teamIcon}>
+                <Ionicons name="star" size={15} color={color.amber} />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={styles.teamTitle}>내 팀 {teamMembers.length}명</Text>
+                <Text style={styles.teamSub} numberOfLines={1}>
+                  {teamMembers.length
+                    ? teamMembers.slice(0, 3).map((member) => member.name).join(' · ')
+                    : '손발 맞은 기술자를 ⭐ 로 담아두면 새 공고를 먼저 공개할 수 있어요'}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={14} color={color.muted} />
+            </Pressable>
+
             <View style={styles.listHeader}>
               <View style={styles.listHeaderLeft}>
                 <Text style={styles.listCount}>
@@ -527,8 +569,10 @@ export function JobsScreen({
                     worker={worker}
                     requested={isWorkerRequested(worker.id)}
                     mine={isMyWorkerIntro(worker)}
+                    teamMember={isTeamMember(worker.id)}
                     onPress={() => setSelectedWorkerId(worker.id)}
                     onRequest={() => handleRequestWorker(worker)}
+                    onToggleTeam={() => toggleTeamMember(worker)}
                   />
                 ))}
               </View>
@@ -687,11 +731,17 @@ export function JobsScreen({
         worker={selectedWorker}
         requested={selectedWorker ? isWorkerRequested(selectedWorker.id) : false}
         mine={selectedWorker ? isMyWorkerIntro(selectedWorker) : false}
+        teamMember={selectedWorker ? isTeamMember(selectedWorker.id) : false}
         onClose={() => setSelectedWorkerId(null)}
         onRequest={() => {
           if (selectedWorker) handleRequestWorker(selectedWorker);
         }}
+        onToggleTeam={() => {
+          if (selectedWorker) toggleTeamMember(selectedWorker);
+        }}
       />
+
+      <TeamSheet visible={teamOpen} onClose={() => setTeamOpen(false)} onOpenWorker={(id) => setSelectedWorkerId(id)} />
 
       <WorkerIntroSheet
         visible={introOpen}
@@ -786,6 +836,42 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFD9C7',
   },
   urgentMatchText: { fontSize: 11, fontWeight: '800', color: '#16233A' },
+  availableToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    height: 30,
+    paddingHorizontal: 9,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: '#BFEBDC',
+    backgroundColor: color.greenSoft,
+  },
+  availableToggleOn: { backgroundColor: color.green, borderColor: color.green },
+  availableToggleText: { fontSize: 11, fontWeight: '800', color: '#08694A' },
+  availableToggleTextOn: { color: '#FFFFFF' },
+
+  teamCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+    backgroundColor: color.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: '#F8E0B6',
+    paddingHorizontal: space.x3,
+    paddingVertical: 9,
+  },
+  teamIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 10,
+    backgroundColor: color.amberSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  teamTitle: { fontSize: 12.5, fontWeight: '800', color: color.ink },
+  teamSub: { fontSize: 10, fontWeight: '600', color: color.muted },
 
   tradeStrip: {
     flexDirection: 'row',

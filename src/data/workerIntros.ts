@@ -30,7 +30,7 @@ export const PHOTO_SAMPLES: { tone: PhotoTone; pattern: PhotoPattern; label: str
 
 export const MAX_WORKER_PHOTOS = 3;
 
-export const seedWorkerIntros: WorkerIntro[] = [
+const seedWorkerBase: WorkerIntro[] = [
   {
     id: 'wk-1',
     name: '김도현',
@@ -282,3 +282,20 @@ export const seedWorkerIntros: WorkerIntro[] = [
     createdAt: `${yday}T06:10:00`,
   },
 ];
+
+/** 데모용 이번 주 빈 날짜(역매칭) — 기술자마다 조금씩 다르게 공개 */
+const SEED_SLOT_OFFSETS: number[][] = [
+  [0, 1, 3, 4],
+  [1, 2, 3],
+  [0, 2, 5, 6],
+  [2, 3, 4],
+  [0, 1, 5],
+  [1, 4, 6],
+  [0, 3, 4, 5],
+  [2, 5, 6],
+];
+
+export const seedWorkerIntros: WorkerIntro[] = seedWorkerBase.map((worker, index) => ({
+  ...worker,
+  availableDates: (SEED_SLOT_OFFSETS[index % SEED_SLOT_OFFSETS.length] ?? []).map((offset) => d(offset)),
+}));

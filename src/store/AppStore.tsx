@@ -16,22 +16,28 @@ import { seedJobs, seedProfile, seedShifts } from '../data/seed';
 import { seedWorkerIntros } from '../data/workerIntros';
 import {
   addBlock,
+  addTeamFavorite,
   bumpPostLikes,
   deleteCalendar,
   deleteMyAccount,
+  fetchAvailableSlots,
   fetchBlocks,
   fetchCalendar,
   fetchCommunityPosts,
   fetchJobs,
   fetchMarketItems,
   fetchProfile,
+  fetchTeamFavorites,
   fetchTechnicians,
   insertComment,
   insertCommunityPost,
   insertJob,
   insertMarketItem,
   insertReport,
+  insertScoutRequest,
   removeBlock,
+  removeTeamFavorite,
+  setAvailableSlot,
   setCalendarPaid,
   setMarketStatus,
   updateAccountMeta,
@@ -72,7 +78,7 @@ import {
   UserRole,
   WorkerIntro,
 } from '../types';
-import { nowStamp, todayISO } from '../utils/date';
+import { addDays, nowStamp, todayISO } from '../utils/date';
 
 const STORAGE_KEY = 'gongjeongjob.local.v6';
 const LEGACY_KEYS = ['gongjeongjob.state.v5', 'gongjeongjob.state.v4', 'gongjeongjob.state.v3'];
@@ -87,6 +93,11 @@ interface LocalShape {
   lastAccount: UserAccount | null;
   profile: TechnicianProfile;
   guestShifts: ShiftEntry[];
+  /** 내가 공개한 빈 날짜 (역매칭) — 서버 available_slots 와 같이 쓴다 */
+  myAvailableDates: string[];
+  /** 내 팀 즐찾 기술자 id */
+  teamIds: string[];
+  teamNames: Record<string, string>;
 }
 
 export interface CommunityPostInput {
@@ -161,7 +172,16 @@ export interface AppContextValue extends LocalShape {
   addJob: (job: JobPost) => Promise<void>;
   saveWorkerIntro: (intro: WorkerIntro) => Promise<void>;
   isWorkerRequested: (workerId: string) => boolean;
-  requestWorkerContact: (workerId: string) => void;
+  requestWorkerContact: (worker: WorkerIntro) => void;
+  /* ── 역매칭 빈 날짜 ── */
+  myAvailableDates: string[];
+  isDateOpen: (date: string) => boolean;
+  toggleAvailableDate: (date: string) => void;
+  /* ── 내 팀 ── */
+  teamIds: string[];
+  teamMembers: { id: string; name: string; worker: WorkerIntro | null }[];
+  isTeamMember: (workerId: string) => boolean;
+  toggleTeamMember: (worker: WorkerIntro) => void;
   addCommunityPost: (input: CommunityPostInput) => Promise<CommunityPost | null>;
   togglePostLike: (postId: string) => void;
   addPostComment: (postId: string, body: string) => Promise<void>;
@@ -302,6 +322,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [reports, setReports] = useState<ReportItem[]>([]);
   const [workerContacts, setWorkerContacts] = useState<string[]>([]);
+  const [myAvailableDates, setMyAvailableDates] = useState<string[]>([]);
+  const [slotMap, setSlotMap] = useState<Record<string, string[]>>({});
+  const [teamIds, setTeamIds] = useState<string[]>([]);
+  const [teamNames, setTeamNames] = useState<Record<string, string>>({});
   const [quietHours, setQuietHoursState] = useState(true);
   const [profile, setProfile] = useState<TechnicianProfile>(seedProfile);
   const [blockedIds, setBlockedIds] = useState<string[]>([]);
@@ -334,6 +358,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           if (Array.isArray(saved.notifications)) setNotifications(saved.notifications);
           if (Array.isArray(saved.reports)) setReports(saved.reports);
           if (Array.isArray(saved.workerContacts)) setWorkerContacts(saved.workerContacts);
+          if (Array.isArray(saved.myAvailableDates)) setMyAvailableDates(saved.myAvailableDates);
+          if (Array.isArray(saved.teamIds)) setTeamIds(saved.teamIds);
+          if (saved.teamNames && typeof saved.teamNames === 'object') setTeamNames(saved.teamNames);
           if (typeof saved.quietHours === 'boolean') setQuietHoursState(saved.quietHours);
           if (saved.guest) setGuest(true);
           if (saved.lastAccount) setLastAccount(saved.lastAccount);
@@ -367,18 +394,30 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       lastAccount,
       profile,
       guestShifts,
+      myAvailableDates,
+      teamIds,
+      teamNames,
     };
     AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(payload)).catch(() => undefined);
-  }, [appliedIds, notifications, reports, workerContacts, quietHours, guest, lastAccount, profile, guestShifts]);
+  }, [appliedIds, notifications, reports, workerContacts, quietHours, guest, lastAccount, profile, guestShifts, myAvailableDates, teamIds, teamNames]);
 
   /* ── 서버 데이터 로딩 ── */
   const loadPublic = useCallback(async () => {
-    const [jobRows, techRows, postRows, marketRows] = await Promise.all([
+    const [jobRows, techRows, postRows, marketRows, slotRows] = await Promise.all([
       fetchJobs().catch(() => null),
       fetchTechnicians().catch(() => null),
       fetchCommunityPosts().catch(() => null),
       fetchMarketItems().catch(() => null),
+      fetchAvailableSlots().catch(() => null),
     ]);
+    if (slotRows) {
+      const map: Record<string, string[]> = {};
+      slotRows.forEach((row) => {
+        if (!row?.user_id || !row?.work_date) return;
+        map[row.user_id] = [...(map[row.user_id] ?? []), row.work_date];
+      });
+      setSlotMap(map);
+    }
     if (jobRows && jobRows.length) setJobs(jobRows.map(normalizeJob));
     else setJobs((prev) => (prev.length ? prev : seedJobs.map(normalizeJob)));
     if (techRows && techRows.length) setWorkerIntros(techRows);
@@ -390,13 +429,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const loadMine = useCallback(async (userId: string) => {
-    const [calendar, blocks, profileRow] = await Promise.all([
+    const [calendar, blocks, profileRow, teamRows, slotRows] = await Promise.all([
       fetchCalendar(userId).catch(() => null),
       fetchBlocks(userId).catch(() => null),
       fetchProfile(userId).catch(() => null),
+      fetchTeamFavorites(userId).catch(() => null),
+      fetchAvailableSlots().catch(() => null),
     ]);
     if (calendar) setShifts(calendar.map(normalizeShift));
     if (blocks) setBlockedIds(blocks);
+    if (teamRows) {
+      setTeamIds(teamRows.map((row) => row.technician_id));
+      setTeamNames(
+        teamRows.reduce<Record<string, string>>((acc, row) => {
+          if (row.technician_name) acc[row.technician_id] = row.technician_name;
+          return acc;
+        }, {}),
+      );
+    }
+    if (slotRows) {
+      const map: Record<string, string[]> = {};
+      slotRows.forEach((row) => {
+        if (!row?.user_id || !row?.work_date) return;
+        map[row.user_id] = [...(map[row.user_id] ?? []), row.work_date];
+      });
+      setSlotMap(map);
+      setMyAvailableDates([...(map[userId] ?? [])].sort());
+    }
     if (profileRow) {
       setProfile((prev) =>
         normalizeProfile({
@@ -465,8 +524,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     () =>
       workerIntros
         .filter((intro) => !intro.authorId || !blockedIds.includes(intro.authorId))
-        .map((intro) => ({ ...intro, isMine: !!intro.authorId && intro.authorId === sessionUserId })),
-    [workerIntros, blockedIds, sessionUserId],
+        .map((intro) => {
+          const mine = !!intro.authorId && intro.authorId === sessionUserId;
+          const today = todayISO();
+          const merged = new Set<string>([
+            ...(intro.availableDates ?? []),
+            ...((intro.authorId ? slotMap[intro.authorId] : undefined) ?? []),
+            ...(mine ? myAvailableDates : []),
+          ]);
+          let availableDates = Array.from(merged)
+            .filter((date) => date >= today)
+            .sort();
+          // 역매칭 빈 날짜를 따로 켜지 않았으면, 자기소개에 적은 출역 가능 기간을 그대로 쓴다
+          if (!availableDates.length && intro.availableFrom) {
+            const start = intro.availableFrom > today ? intro.availableFrom : today;
+            const span = Math.max(1, Math.min(intro.availableDays ?? 1, 7));
+            availableDates = Array.from({ length: span }, (_, i) => addDays(start, i)).filter(
+              (date) => date <= addDays(today, 6),
+            );
+          }
+          return { ...intro, isMine: mine, availableDates };
+        }),
+    [workerIntros, blockedIds, sessionUserId, slotMap, myAvailableDates],
   );
 
   const visiblePosts = useMemo(
@@ -575,9 +654,79 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [workerContacts],
   );
 
-  const requestWorkerContact = useCallback((workerId: string) => {
-    setWorkerContacts((prev) => (prev.includes(workerId) ? prev : [...prev, workerId]));
-  }, []);
+  const requestWorkerContact = useCallback(
+    (worker: WorkerIntro) => {
+      setWorkerContacts((prev) => (prev.includes(worker.id) ? prev : [...prev, worker.id]));
+      if (sessionUserId) {
+        void insertScoutRequest({
+          contractorId: sessionUserId,
+          technicianId: worker.id,
+          technicianUserId: worker.authorId ?? null,
+          technicianName: worker.name,
+          message: '섭외·연락 요청',
+        }).catch(() => undefined);
+      }
+    },
+    [sessionUserId],
+  );
+
+  /* ── 역매칭: 내 빈 날짜 공개 토글 ── */
+  const isDateOpen = useCallback((date: string) => myAvailableDates.includes(date), [myAvailableDates]);
+
+  const toggleAvailableDate = useCallback(
+    (date: string) => {
+      if (!sessionUserId) {
+        showToast('로그인하면 이번 주 빈 날짜를 공개할 수 있어요.');
+        return;
+      }
+      const open = !myAvailableDates.includes(date);
+      setMyAvailableDates((prev) => (open ? [...prev, date].sort() : prev.filter((item) => item !== date)));
+      setSlotMap((prev) => {
+        const mine = prev[sessionUserId] ?? [];
+        const next = open
+          ? Array.from(new Set([...mine, date])).sort()
+          : mine.filter((item) => item !== date);
+        return { ...prev, [sessionUserId]: next };
+      });
+      void setAvailableSlot(sessionUserId, date, open).catch((error) => {
+        showToast(`빈 날짜 저장에 실패했어요: ${(error as Error).message}`);
+      });
+    },
+    [myAvailableDates, sessionUserId, showToast],
+  );
+
+  /* ── 내 팀 즐겨찾기 ── */
+  const isTeamMember = useCallback((workerId: string) => teamIds.includes(workerId), [teamIds]);
+
+  const toggleTeamMember = useCallback(
+    (worker: WorkerIntro) => {
+      if (!requireLogin('내 팀에 추가하려면 로그인이 필요해요.')) return;
+      const member = teamIds.includes(worker.id);
+      setTeamIds((prev) => (member ? prev.filter((id) => id !== worker.id) : [...prev, worker.id]));
+      setTeamNames((prev) => ({ ...prev, [worker.id]: worker.name }));
+      showToast(
+        member
+          ? `${worker.name}님을 내 팀에서 뺐어요.`
+          : `${worker.name}님을 내 팀에 추가했어요. 새 공고를 팀에게 먼저 공개할 수 있습니다.`,
+      );
+      if (sessionUserId) {
+        const run = member
+          ? removeTeamFavorite(sessionUserId, worker.id)
+          : addTeamFavorite(sessionUserId, worker.id, worker.name);
+        void run.catch(() => undefined);
+      }
+    },
+    [requireLogin, sessionUserId, showToast, teamIds],
+  );
+
+  const teamMembers = useMemo(
+    () =>
+      teamIds.map((id) => {
+        const worker = visibleWorkers.find((item) => item.id === id) ?? null;
+        return { id, name: worker?.name ?? teamNames[id] ?? '기술자', worker };
+      }),
+    [teamIds, visibleWorkers, teamNames],
+  );
 
   const addCommunityPost = useCallback(
     async (input: CommunityPostInput) => {
@@ -936,6 +1085,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setNotifications([]);
       setReports([]);
       setAppliedIds([]);
+      setMyAvailableDates([]);
+      setTeamIds([]);
+      setTeamNames({});
+      setSlotMap({});
       await AsyncStorage.removeItem(STORAGE_KEY).catch(() => undefined);
       return { ok: true };
     } catch (error) {
@@ -964,6 +1117,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setBlockedIds([]);
     setShifts([]);
     setFeedMode('jobs');
+    setMyAvailableDates([]);
+    setTeamIds([]);
+    setTeamNames({});
+    setSlotMap({});
   }, []);
 
   const continueAsGuest = useCallback(() => {
@@ -1174,6 +1331,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       saveWorkerIntro,
       isWorkerRequested,
       requestWorkerContact,
+      myAvailableDates,
+      isDateOpen,
+      toggleAvailableDate,
+      teamIds,
+      teamNames,
+      teamMembers,
+      isTeamMember,
+      toggleTeamMember,
       saveShift,
       deleteShift,
       togglePaid,
@@ -1241,6 +1406,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       saveWorkerIntro,
       isWorkerRequested,
       requestWorkerContact,
+      myAvailableDates,
+      isDateOpen,
+      toggleAvailableDate,
+      teamIds,
+      teamNames,
+      teamMembers,
+      isTeamMember,
+      toggleTeamMember,
       saveShift,
       deleteShift,
       togglePaid,
