@@ -746,12 +746,12 @@ export function PostJobScreen({
               pressed && { opacity: 0.8 },
             ]}
           >
-            <View style={styles.teamIcon}>
+            <View style={[styles.teamIcon, teamFirst && styles.teamIconOn]}>
               <Ionicons name="people" size={15} color={teamFirst ? '#FFFFFF' : color.amber} />
             </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                <Text style={styles.teamTitle}>내 팀에게 먼저 공개</Text>
+            <View style={{ flex: 1, gap: 3 }}>
+              <Text style={styles.teamTitle}>내 팀에게 먼저 공개</Text>
+              <View style={styles.teamBadgeRow}>
                 <Badge label={`내 팀 ${teamMembers.length}명`} tone={teamFirst ? 'green' : 'gray'} small />
                 {teamFirst ? <Badge label="팀 선공개" tone="amber" icon="star" small /> : null}
               </View>
@@ -1101,6 +1101,7 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   teamCardOn: { backgroundColor: color.amberSoft, borderColor: '#F8E0B6' },
+  teamBadgeRow: { flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap' },
   teamIcon: {
     width: 32,
     height: 32,
@@ -1109,6 +1110,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  teamIconOn: { backgroundColor: color.amber },
   teamTitle: { fontSize: 12.5, fontWeight: '800', color: color.ink },
   teamSub: { fontSize: 10, lineHeight: 14, fontWeight: '600', color: color.muted },
   teamSwitch: {
