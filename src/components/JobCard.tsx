@@ -55,8 +55,12 @@ export function JobCard({
         </View>
         {applied ? (
           <Badge label="지원 완료" tone="green" icon="checkmark-circle" small />
+        ) : urgent ? (
+          <View style={styles.urgentPill}>
+            <Text style={styles.urgentPillText}>급구</Text>
+          </View>
         ) : (
-          <Badge label={dday} tone={urgent ? 'red' : 'gray'} small />
+          <Badge label={dday} tone="gray" small />
         )}
       </View>
 
@@ -113,7 +117,7 @@ export function JobCard({
       <View style={styles.line}>
         <Ionicons name="calendar-outline" size={12.5} color={urgent ? color.accent : color.inkSoft} />
         <Text style={[styles.lineText, urgent && { color: color.accentDark }]} numberOfLines={1}>
-          <Text style={styles.lineStrong}>{fullDateKo(job.date)}</Text>
+          <Text style={styles.lineStrong}>{urgent ? `${dday} · ` : ''}{fullDateKo(job.date)}</Text>
           {' '}
           {job.startTime}
           {' · '}
@@ -139,7 +143,14 @@ const styles = StyleSheet.create({
   pressed: { transform: [{ scale: 0.994 }], opacity: 0.94 },
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   badges: { flexDirection: 'row', gap: 4, flex: 1, flexWrap: 'wrap' },
-  title: { ...font.h3, fontSize: 15.5, color: color.ink, lineHeight: 21 },
+  urgentPill: {
+    backgroundColor: color.accent,
+    borderRadius: radius.pill,
+    paddingHorizontal: 9,
+    paddingVertical: 3.5,
+  },
+  urgentPillText: { fontSize: 10.5, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.1 },
+  title: { ...font.h3, fontSize: 16, fontWeight: '800', color: color.ink, lineHeight: 22, letterSpacing: -0.3 },
   line: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   lineText: { flex: 1, fontSize: 11.5, color: color.inkSoft, fontWeight: '600' },
   lineStrong: { fontWeight: '800', color: color.ink },
@@ -154,7 +165,7 @@ const styles = StyleSheet.create({
   },
   payTypeTagPiece: { backgroundColor: color.purpleSoft },
   payTypeText: { fontSize: 10, fontWeight: '800', color: color.accentDark },
-  payValue: { fontSize: 18, fontWeight: '800', color: color.ink, letterSpacing: -0.4 },
+  payValue: { fontSize: 19, fontWeight: '800', color: color.brandDeep, letterSpacing: -0.4 },
   payUnit: { fontSize: 11.5, color: color.muted, fontWeight: '600' },
   paySub: { flex: 1, fontSize: 10.5, color: color.muted, fontWeight: '600', textAlign: 'right' },
 

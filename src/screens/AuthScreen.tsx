@@ -44,7 +44,17 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 
-export function AuthScreen() {
+export function AuthScreen({
+  embedded,
+  onClose,
+  notice,
+}: {
+  /** 피드 위에 뜨는 로그인 모달 안에 들어갈 때 */
+  embedded?: boolean;
+  onClose?: () => void;
+  /** 계정이 필요한 동작을 눌러 로그인 모달이 열린 이유 */
+  notice?: string;
+} = {}) {
   const insets = useSafeAreaInsets();
   const {
     signInWithEmail,
@@ -143,7 +153,7 @@ export function AuthScreen() {
         provider: 'email',
       });
       if (result.ok) {
-        showToast('가입이 완료됐어요. 공정잡을 시작해 보세요.');
+        showToast('가입이 완료됐어요. 일소장을 시작해 보세요.');
         return;
       }
       if (result.needsConfirm) {
@@ -171,22 +181,43 @@ export function AuthScreen() {
 
   const renderWelcome = () => (
     <>
-      <View style={[styles.hero, { paddingTop: insets.top + 12 }]}>
+      <View style={[styles.hero, { paddingTop: embedded ? 16 : insets.top + 12 }]}>
         <View style={styles.brandRow}>
           <View style={styles.logo}>
             <Ionicons name="layers" size={16} color="#FFFFFF" />
           </View>
-          <Text style={styles.brand}>공정잡</Text>
+          <Text style={styles.brand}>일소장</Text>
           <View style={{ flex: 1 }} />
-          <Pressable onPress={() => startEmail('login')} hitSlop={8} accessibilityRole="button" style={styles.loginLink}>
-            <Text style={styles.loginLinkText}>로그인</Text>
-          </Pressable>
+          {embedded ? (
+            <Pressable
+              onPress={onClose}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="로그인 닫기"
+              testID="login-close"
+              style={styles.closeBtn}
+            >
+              <Ionicons name="close" size={19} color={color.inkSoft} />
+            </Pressable>
+          ) : (
+            <Pressable onPress={() => startEmail('login')} hitSlop={8} accessibilityRole="button" style={styles.loginLink}>
+              <Text style={styles.loginLinkText}>로그인</Text>
+            </Pressable>
+          )}
         </View>
         <Text style={styles.heroTitle}>공정별 현장 구인·구직</Text>
         <Text style={styles.heroSub}>타일 · 목공 · 철거 · 도배·마루 · 필름 · 전기·설비</Text>
       </View>
 
       <View style={styles.card}>
+        {notice ? (
+          <View style={styles.noticeBox} testID="login-notice">
+            <View style={styles.noticeIcon}>
+              <Ionicons name="lock-closed" size={13} color={color.accentDark} />
+            </View>
+            <Text style={styles.noticeText}>{notice}</Text>
+          </View>
+        ) : null}
         <Text style={styles.cardTitle}>어떤 역할로 시작할까요?</Text>
         <View style={styles.roleRow}>
           {(
@@ -206,7 +237,7 @@ export function AuthScreen() {
                 style={[styles.roleCard, active && styles.roleCardActive]}
               >
                 <View style={[styles.roleIcon, active && { backgroundColor: color.accent }]}>
-                  <Ionicons name={item.icon} size={15} color={active ? '#FFFFFF' : color.brand} />
+                  <Ionicons name={item.icon} size={15} color={active ? '#FFFFFF' : color.accentDark} />
                 </View>
                 <View style={{ flex: 1, gap: 1 }}>
                   <Text style={[styles.roleTitle, active && { color: color.accentDark }]}>{item.title}</Text>
@@ -296,6 +327,10 @@ export function AuthScreen() {
 
         <Pressable
           onPress={() => {
+            if (embedded) {
+              onClose?.();
+              return;
+            }
             continueAsGuest();
             showToast('둘러보기 모드로 입장했어요. 글쓰기·지원은 로그인 후 가능해요.');
           }}
@@ -303,9 +338,18 @@ export function AuthScreen() {
           accessibilityLabel="로그인 없이 둘러보기"
           style={styles.guestBtn}
         >
-          <Text style={styles.guestText}>로그인 없이 둘러보기</Text>
-          <Ionicons name="arrow-forward" size={13} color={color.inkSoft} />
+          <Text style={styles.guestText}>{embedded ? '로그인 없이 계속 둘러보기' : '로그인 없이 둘러보기'}</Text>
+          <Ionicons name={embedded ? 'close' : 'arrow-forward'} size={13} color={color.inkSoft} />
         </Pressable>
+
+        {embedded ? (
+          <View style={styles.centerRow}>
+            <Text style={styles.mutedText}>이미 계정이 있나요?</Text>
+            <Pressable onPress={() => startEmail('login')} hitSlop={6} accessibilityRole="button" accessibilityLabel="이메일로 로그인">
+              <Text style={styles.linkText}>로그인</Text>
+            </Pressable>
+          </View>
+        ) : null}
 
         <Text style={styles.termsNote}>
           계속 진행하면{' '}
@@ -589,7 +633,7 @@ export function AuthScreen() {
       <View style={styles.infoStrip}>
         <Ionicons name="shield-checkmark" size={14} color={color.green} />
         <Text style={styles.infoStripText}>
-          가입 정보는 공정잡 서버(Supabase · 서울 리전)에 안전하게 저장되고, 언제든 내 정보에서 탈퇴로 삭제할 수 있어요.
+          가입 정보는 일소장 서버(Supabase · 서울 리전)에 안전하게 저장되고, 언제든 내 정보에서 탈퇴로 삭제할 수 있어요.
         </Text>
       </View>
 
@@ -621,14 +665,15 @@ export function AuthScreen() {
   );
 
   return (
-    <View style={styles.root}>
-      <StatusBar style="light" />
+    <View style={[styles.root, embedded && styles.rootEmbedded]}>
+      {embedded ? null : <StatusBar style="dark" />}
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView
           contentContainerStyle={[
             styles.scroll,
             step !== 'welcome' && { backgroundColor: color.bg },
-            { paddingBottom: Math.max(insets.bottom, 20) + 16 },
+            embedded && step === 'welcome' && { backgroundColor: color.surface },
+            { paddingBottom: Math.max(insets.bottom, embedded ? 12 : 20) + 16 },
           ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
@@ -637,7 +682,7 @@ export function AuthScreen() {
             renderWelcome()
           ) : (
             <>
-              <View style={[styles.stepTop, { paddingTop: insets.top + 4 }]}>
+              <View style={[styles.stepTop, { paddingTop: embedded ? 14 : insets.top + 4 }]}>
                 <View style={styles.stepHeader}>
                   <Pressable
                     onPress={() => {
@@ -649,7 +694,7 @@ export function AuthScreen() {
                     accessibilityLabel="뒤로"
                     style={styles.backBtn}
                   >
-                    <Ionicons name="chevron-back" size={20} color="#FFFFFF" />
+                    <Ionicons name="chevron-back" size={20} color={color.ink} />
                   </Pressable>
                   <View style={{ flex: 1 }} />
                   <Text style={styles.stepCount}>
@@ -671,34 +716,49 @@ export function AuthScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: color.brand },
-  scroll: { flexGrow: 1, backgroundColor: color.brand },
+  root: { flex: 1, backgroundColor: color.bg },
+  rootEmbedded: { backgroundColor: color.bg },
+  scroll: { flexGrow: 1, backgroundColor: color.bg },
 
-  hero: { paddingHorizontal: space.x5, paddingBottom: space.x5, gap: 6 },
+  hero: { paddingHorizontal: space.x5, paddingBottom: space.x5, gap: 6, backgroundColor: color.bg },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   logo: {
-    width: 28,
-    height: 28,
-    borderRadius: 9,
+    width: 30,
+    height: 30,
+    borderRadius: 10,
     backgroundColor: color.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  brand: { fontSize: 17, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.3 },
+  brand: { fontSize: 19, fontWeight: '800', color: color.ink, letterSpacing: -0.4 },
   loginLink: {
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: radius.pill,
-    backgroundColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: color.brandSoft,
+    borderWidth: 1,
+    borderColor: '#FFD9C2',
   },
-  loginLinkText: { fontSize: 12, fontWeight: '700', color: '#FFFFFF' },
-  heroTitle: { fontSize: 26, lineHeight: 33, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.9, marginTop: 6 },
-  heroSub: { ...font.small, color: '#9FB0C7', fontWeight: '600' },
+  loginLinkText: { fontSize: 12, fontWeight: '800', color: color.accentDark },
+  closeBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: color.surface,
+    borderWidth: 1,
+    borderColor: color.line,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroTitle: { fontSize: 24, lineHeight: 31, fontWeight: '800', color: color.ink, letterSpacing: -0.8, marginTop: 6 },
+  heroSub: { ...font.small, color: color.inkSoft, fontWeight: '600' },
 
   card: {
-    backgroundColor: color.bg,
+    backgroundColor: color.surface,
     borderTopLeftRadius: 26,
     borderTopRightRadius: 26,
+    borderTopWidth: 1,
+    borderColor: color.line,
     paddingHorizontal: space.x4,
     paddingTop: space.x5,
     paddingBottom: space.x4,
@@ -707,6 +767,28 @@ const styles = StyleSheet.create({
   },
   cardTitle: { ...font.h2, color: color.ink },
   cardCaption: { ...font.tiny, color: color.muted, fontWeight: '600', marginTop: -3 },
+
+
+  noticeBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: color.accentSoft,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: '#FFD9C2',
+    paddingHorizontal: 11,
+    paddingVertical: 10,
+  },
+  noticeIcon: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  noticeText: { flex: 1, fontSize: 12, lineHeight: 17, fontWeight: '700', color: color.accentDark },
 
   roleRow: { flexDirection: 'row', gap: 8 },
   roleCard: {
@@ -722,7 +804,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     ...shadow.card,
   },
-  roleCardActive: { borderColor: color.accent, backgroundColor: '#FFFCFA' },
+  roleCardActive: { borderColor: color.accent, backgroundColor: '#FFF9F4' },
   roleIcon: {
     width: 28,
     height: 28,
@@ -794,17 +876,19 @@ const styles = StyleSheet.create({
   termsNote: { fontSize: 10.5, lineHeight: 16, color: color.muted, textAlign: 'center', fontWeight: '500' },
   termsLink: { color: color.inkSoft, textDecorationLine: 'underline', fontWeight: '700' },
 
-  stepTop: { paddingHorizontal: space.x4, paddingBottom: 26, backgroundColor: color.brand },
+  stepTop: { paddingHorizontal: space.x4, paddingBottom: 26, backgroundColor: color.bg },
   stepHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   backBtn: {
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: color.surface,
+    borderWidth: 1,
+    borderColor: color.line,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepCount: { fontSize: 10.5, fontWeight: '800', color: '#9FB0C7' },
+  stepCount: { fontSize: 10.5, fontWeight: '800', color: color.inkSoft },
 
   stepCard: {
     backgroundColor: color.bg,

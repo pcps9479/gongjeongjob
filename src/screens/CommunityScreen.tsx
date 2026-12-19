@@ -68,7 +68,7 @@ function SegmentSwitch({ value, onChange, counts }: { value: Segment; onChange: 
             <Ionicons name={item.icon} size={14} color={active ? '#FFFFFF' : color.inkSoft} />
             <Text style={[styles.segmentLabel, active && styles.segmentLabelActive]}>{item.label}</Text>
             <View style={[styles.segmentCount, active && styles.segmentCountActive]}>
-              <Text style={[styles.segmentCountText, active && { color: color.brand }]}>{item.count}</Text>
+              <Text style={[styles.segmentCountText, active && { color: color.accentDark }]}>{item.count}</Text>
             </View>
           </Pressable>
         );
@@ -200,7 +200,7 @@ export function CommunityScreen({
   composeRequest?: CommunityComposeKind;
   onComposeHandled?: () => void;
 }) {
-  const { communityPosts, marketListings, showToast } = useApp();
+  const { communityPosts, marketListings, showToast, requestLogin, guest } = useApp();
   const [segment, setSegment] = useState<Segment>('community');
   const [trade, setTrade] = useState<TradeFilter>('전체');
   const [category, setCategory] = useState<CommunityCategory | '전체'>('전체');
@@ -220,6 +220,11 @@ export function CommunityScreen({
   useEffect(() => {
     if (!composeRequest) return;
     const kind = composeRequest === 'auto' ? segment : composeRequest;
+    if (guest) {
+      requestLogin(kind === 'community' ? '커뮤니티에 글을 쓰려면 로그인이 필요해요.' : '장터에 물건을 올리려면 로그인이 필요해요.');
+      onComposeHandled?.();
+      return;
+    }
     if (kind === 'community') {
       setCommunityCompose(true);
     } else {
@@ -229,6 +234,15 @@ export function CommunityScreen({
     // composeRequest 가 다시 null 로 돌아갈 때는 아무 것도 열지 않는다
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [composeRequest]);
+
+  const openCompose = (kind: Segment) => {
+    if (guest) {
+      requestLogin(kind === 'community' ? '커뮤니티에 글을 쓰려면 로그인이 필요해요.' : '장터에 물건을 올리려면 로그인이 필요해요.');
+      return;
+    }
+    if (kind === 'community') setCommunityCompose(true);
+    else setMarketCompose(true);
+  };
 
   const filteredPosts = useMemo(() => {
     const list = communityPosts.filter((post) => {
@@ -309,7 +323,7 @@ export function CommunityScreen({
                   <Ionicons name="chevron-down" size={10} color={color.muted} />
                 </Pressable>
                 <Pressable
-                  onPress={() => setCommunityCompose(true)}
+                  onPress={() => openCompose('community')}
                   accessibilityRole="button"
                   accessibilityLabel="커뮤니티 글쓰기"
                   style={({ pressed }) => [styles.writeBtn, pressed && { opacity: 0.8 }]}
@@ -386,7 +400,7 @@ export function CommunityScreen({
               />
               <View style={{ flex: 1 }} />
               <Pressable
-                onPress={() => setMarketCompose(true)}
+                onPress={() => openCompose('market')}
                 accessibilityRole="button"
                 accessibilityLabel="장터에 물건 올리기"
                 style={({ pressed }) => [styles.writeBtn, pressed && { opacity: 0.8 }]}
@@ -582,7 +596,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  segmentCountActive: { backgroundColor: '#F7F8FA' },
+  segmentCountActive: { backgroundColor: '#FFFFFF' },
   segmentCountText: { fontSize: 9.5, fontWeight: '800', color: color.inkSoft },
 
   tagRow: { gap: 6, paddingRight: space.x2 },

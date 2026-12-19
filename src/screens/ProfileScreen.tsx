@@ -128,7 +128,7 @@ export function ProfileScreen({
     reports,
     unreadCount,
     signOut,
-    exitGuest,
+    requestLogin,
     quietHours,
     setQuietHours,
     blockedUsers,
@@ -233,11 +233,15 @@ export function ProfileScreen({
             <View style={styles.guestIcon}>
               <Ionicons name="person-add" size={22} color="#FFFFFF" />
             </View>
-            <Text style={styles.guestTitle}>지금은 둘러보기 중이에요</Text>
+            <Text style={styles.guestTitle}>지금은 로그인 없이 둘러보는 중이에요</Text>
             <Text style={styles.guestText}>
               로그인하면 지원·알림·공수 관리가 열리고, 발주처에게 내 프로필이 안전하게 전달됩니다.
             </Text>
-            <Pressable onPress={exitGuest} accessibilityRole="button" style={styles.guestCta}>
+            <Pressable
+              onPress={() => requestLogin('로그인하면 내 정보와 공수달력이 열려요.')}
+              accessibilityRole="button"
+              style={styles.guestCta}
+            >
               <Ionicons name="log-in-outline" size={15} color="#FFFFFF" />
               <Text style={styles.guestCtaText}>로그인 · 회원가입</Text>
             </Pressable>
@@ -269,7 +273,7 @@ export function ProfileScreen({
             <Divider />
             <SettingRow icon="refresh-outline" label="데모 데이터 초기화" danger onPress={handleReset} />
             <Divider />
-            <SettingRow icon="information-circle-outline" label="공정잡" right={<Text style={styles.version}>v1.7.0</Text>} />
+            <SettingRow icon="information-circle-outline" label="일소장" right={<Text style={styles.version}>v1.8.0</Text>} />
           </View>
         </ScrollView>
 
@@ -813,7 +817,7 @@ export function ProfileScreen({
 
         {/* 광고 · 제휴 */}
         <View>
-          <SectionHeader title="광고 · 제휴" caption="자재몰·용달·폐기물·세무/보험 업체가 공정잡에 광고를 넣을 때" />
+          <SectionHeader title="광고 · 제휴" caption="자재몰·용달·폐기물·세무/보험 업체가 일소장에 광고를 넣을 때" />
           <View style={styles.settingsCard}>
             <SettingRow
               icon="megaphone-outline"
@@ -835,7 +839,7 @@ export function ProfileScreen({
             onPress={handleReset}
           />
           <Divider />
-          <SettingRow icon="information-circle-outline" label="공정잡" right={<Text style={styles.version}>v1.7.0 · Expo SDK 58</Text>} />
+          <SettingRow icon="information-circle-outline" label="일소장" right={<Text style={styles.version}>v1.8.0 · Expo SDK 58</Text>} />
           <Divider />
           <SettingRow
             icon="person-remove-outline"
@@ -930,12 +934,12 @@ const styles = StyleSheet.create({
     gap: 6,
     backgroundColor: color.brandSoft,
     borderWidth: 1,
-    borderColor: '#D5DDEA',
+    borderColor: '#FFD9C2',
     borderRadius: radius.sm,
     paddingHorizontal: 9,
     paddingVertical: 6,
   },
-  tradeChipName: { fontSize: 12, fontWeight: '800', color: color.brand },
+  tradeChipName: { fontSize: 12, fontWeight: '800', color: color.accentDark },
   tradeChipCaption: { fontSize: 9.5, fontWeight: '600', color: color.inkSoft, maxWidth: 150 },
   skillWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
   skillChip: {
@@ -947,7 +951,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 4,
   },
-  skillText: { fontSize: 11, fontWeight: '700', color: color.brand },
+  skillText: { fontSize: 11, fontWeight: '700', color: color.accentDark },
   toolRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   toolText: { flex: 1, fontSize: 11.5, color: color.inkSoft, fontWeight: '600', lineHeight: 17 },
 

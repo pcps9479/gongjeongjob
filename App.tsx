@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Sheet } from './src/components/Sheet';
+import { LoginSheet } from './src/components/LoginSheet';
 import { TabBar } from './src/components/TabBar';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { CommunityScreen, CommunityComposeKind } from './src/screens/CommunityScreen';
@@ -12,7 +12,6 @@ import { NotificationSheet } from './src/screens/NotificationSheet';
 import { PostJobScreen } from './src/screens/PostJobScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
 import { ShiftCalendarScreen } from './src/screens/ShiftCalendarScreen';
-import { WorkerIntroSheet } from './src/screens/WorkerIntroSheet';
 import { AppProvider, useApp } from './src/store/AppStore';
 import { color, font, radius, shadow, space } from './src/theme';
 import { TabKey } from './src/types';
@@ -24,95 +23,39 @@ const TAB_META: Record<TabKey, { title: string; caption: string; contractorCapti
   profile: { title: '내 정보', caption: '주력 공정 · 포트폴리오', contractorCaption: '업체 정보 · 사업자 인증' },
 };
 
-type ComposeAction = 'job' | 'intro' | 'community';
-
-const COMPOSE_ACTIONS: {
-  key: ComposeAction;
-  icon: React.ComponentProps<typeof Ionicons>['name'];
-  title: string;
-  caption: string;
-  tone: string;
-}[] = [
-  {
-    key: 'job',
-    icon: 'megaphone',
-    title: '현장 공고 올리기',
-    caption: '공정·단가·현장 조건을 정해 일할 기술자를 모집',
-    tone: color.brand,
-  },
-  {
-    key: 'intro',
-    icon: 'person-add',
-    title: '기술자 자기소개 올리기',
-    caption: '출역 가능일·시공사진을 올리면 발주처가 먼저 섭외',
-    tone: color.accent,
-  },
-  {
-    key: 'community',
-    icon: 'chatbubbles',
-    title: '장터·커뮤니티 글쓰기',
-    caption: '중고 공구·남은 자재 직거래, 시공 질문·현장 팁 공유',
-    tone: '#2E8A6B',
-  },
-];
-
 function Splash() {
   return (
     <View style={styles.splash}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <View style={styles.splashLogo}>
-        <Ionicons name="layers" size={22} color="#FFFFFF" />
+        <Ionicons name="layers" size={26} color="#FFFFFF" />
       </View>
-      <Text style={styles.splashBrand}>공정잡</Text>
+      <Text style={styles.splashBrand}>일소장</Text>
       <Text style={styles.splashTag}>공정별 인테리어 구인구직</Text>
-      <ActivityIndicator color="#9FB0C7" style={{ marginTop: 14 }} />
+      <ActivityIndicator color={color.accent} style={{ marginTop: 14 }} />
     </View>
-  );
-}
-
-function ComposeMenu({
-  visible,
-  onClose,
-  onPick,
-}: {
-  visible: boolean;
-  onClose: () => void;
-  onPick: (action: ComposeAction) => void;
-}) {
-  return (
-    <Sheet visible={visible} onClose={onClose} title="무엇을 올릴까요?" subtitle="공고·자기소개·커뮤니티 글을 한 곳에서">
-      {COMPOSE_ACTIONS.map((action) => (
-        <Pressable
-          key={action.key}
-          onPress={() => onPick(action.key)}
-          accessibilityRole="button"
-          accessibilityLabel={action.title}
-          testID={`compose-${action.key}`}
-          style={({ pressed }) => [styles.composeRow, pressed && { opacity: 0.8 }]}
-        >
-          <View style={[styles.composeIcon, { backgroundColor: action.tone }]}>
-            <Ionicons name={action.icon} size={18} color="#FFFFFF" />
-          </View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={styles.composeTitle}>{action.title}</Text>
-            <Text style={styles.composeCaption}>{action.caption}</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={15} color={color.muted} />
-        </Pressable>
-      ))}
-    </Sheet>
   );
 }
 
 function Root() {
   const insets = useSafeAreaInsets();
-  const { ready, account, guest, toast, unreadCount, feedMode, setFeedMode } = useApp();
+  const {
+    ready,
+    account,
+    guest,
+    toast,
+    unreadCount,
+    feedMode,
+    feedQuery,
+    setFeedQuery,
+    loginPrompt,
+    requestLogin,
+    closeLoginPrompt,
+  } = useApp();
   const [tab, setTab] = useState<TabKey>('jobs');
   const [notifOpen, setNotifOpen] = useState(false);
   const [focusJobId, setFocusJobId] = useState<string | null>(null);
-  const [fabOpen, setFabOpen] = useState(false);
   const [composeJob, setComposeJob] = useState(false);
-  const [introOpen, setIntroOpen] = useState(false);
   const [communityCompose, setCommunityCompose] = useState<CommunityComposeKind>(null);
 
   const isContractor = account?.role === 'contractor';
@@ -133,20 +76,6 @@ function Root() {
   const openJobFromNotification = useCallback((jobId: string) => {
     setTab('jobs');
     setFocusJobId(jobId);
-  }, []);
-
-  const handleCompose = useCallback((action: ComposeAction) => {
-    setFabOpen(false);
-    if (action === 'job') {
-      setComposeJob(true);
-      return;
-    }
-    if (action === 'intro') {
-      setIntroOpen(true);
-      return;
-    }
-    setTab('community');
-    setCommunityCompose('auto');
   }, []);
 
   if (!ready) return <Splash />;
@@ -191,21 +120,21 @@ function Root() {
 
   return (
     <View style={styles.root}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
 
-      <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
+      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <View style={styles.brandRow}>
           <View style={styles.logo}>
-            <Ionicons name="layers" size={15} color="#FFFFFF" />
+            <Ionicons name="layers" size={17} color="#FFFFFF" />
           </View>
-          <Text style={styles.brand}>공정잡</Text>
+          <Text style={styles.brand}>일소장</Text>
           {guest ? (
             <View style={styles.guestTag}>
               <Text style={styles.guestTagText}>둘러보기</Text>
             </View>
           ) : (
             <View style={styles.roleTag}>
-              <Ionicons name={isContractor ? 'business' : 'hammer'} size={9} color="#FFD9C7" />
+              <Ionicons name={isContractor ? 'business' : 'hammer'} size={9} color="#C94F00" />
               <Text style={styles.roleTagText}>{isContractor ? '발주처' : '기술자'}</Text>
             </View>
           )}
@@ -216,21 +145,50 @@ function Root() {
             accessibilityLabel={`알림${unreadCount ? ` ${unreadCount}건` : ''}`}
             accessibilityRole="button"
           >
-            <Ionicons name="notifications-outline" size={18} color="#FFFFFF" />
+            <Ionicons name="notifications-outline" size={19} color={color.ink} />
             {unreadCount ? (
               <View style={styles.bellCount}>
                 <Text style={styles.bellCountText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
               </View>
             ) : null}
           </Pressable>
+          <Pressable
+            onPress={() => setTab('profile')}
+            style={({ pressed }) => [styles.bell, pressed && { opacity: 0.6 }]}
+            accessibilityLabel="내 정보"
+            accessibilityRole="button"
+          >
+            <Ionicons name={tab === 'profile' ? 'person' : 'person-outline'} size={19} color={tab === 'profile' ? color.accentDark : color.ink} />
+          </Pressable>
         </View>
 
-        <View style={styles.titleRow}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.title}>{headerTitle}</Text>
-            <Text style={styles.caption}>{headerCaption}</Text>
+        {tab === 'jobs' ? (
+          <View style={styles.searchBox}>
+            <Ionicons name="search" size={17} color={color.muted} />
+            <TextInput
+              value={feedQuery}
+              onChangeText={setFeedQuery}
+              placeholder="원하는 일자리나 기술을 검색해보세요"
+              placeholderTextColor={color.muted}
+              style={styles.searchInput}
+              testID="feed-search"
+              returnKeyType="search"
+              accessibilityLabel="일감 검색"
+            />
+            {feedQuery ? (
+              <Pressable onPress={() => setFeedQuery('')} hitSlop={8} accessibilityRole="button" accessibilityLabel="검색어 지우기">
+                <Ionicons name="close-circle" size={17} color={color.muted} />
+              </Pressable>
+            ) : null}
           </View>
-        </View>
+        ) : (
+          <View style={styles.titleRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.title}>{headerTitle}</Text>
+              <Text style={styles.caption}>{headerCaption}</Text>
+            </View>
+          </View>
+        )}
       </View>
 
       <View style={styles.screenArea}>
@@ -243,33 +201,33 @@ function Root() {
 
       <TabBar tab={tab} onChange={setTab} bottomInset={insets.bottom} />
 
-      {/* 플로팅 등록 버튼 */}
-      {!composeJob && tab !== 'profile' ? (
+      {/* 플로팅 등록 버튼 — 홈: 일감 올리기 / 커뮤니티: 글쓰기 (비로그인은 로그인 모달) */}
+      {!composeJob && (tab === 'jobs' || tab === 'community') ? (
         <Pressable
           testID="fab-compose"
-          onPress={() => setFabOpen(true)}
+          onPress={() => {
+            if (!account) {
+              requestLogin(tab === 'jobs' ? '일감을 올리려면 로그인이 필요해요.' : '글을 쓰려면 로그인이 필요해요.');
+              return;
+            }
+            if (tab === 'jobs') {
+              setComposeJob(true);
+            } else {
+              setCommunityCompose('auto');
+            }
+          }}
           accessibilityRole="button"
-          accessibilityLabel="새 글 등록"
+          accessibilityLabel={tab === 'jobs' ? '일감 올리기' : '글쓰기'}
           style={({ pressed }) => [
             styles.fab,
             { bottom: Math.max(insets.bottom, 8) + 74 },
-            pressed && { transform: [{ scale: 0.94 }], opacity: 0.92 },
+            pressed && { transform: [{ scale: 0.96 }], opacity: 0.94 },
           ]}
         >
-          <Ionicons name="add" size={28} color="#FFFFFF" />
+          <Ionicons name="add" size={20} color="#FFFFFF" />
+          <Text style={styles.fabText}>{tab === 'jobs' ? '일감 올리기' : '글쓰기'}</Text>
         </Pressable>
       ) : null}
-
-      <ComposeMenu visible={fabOpen} onClose={() => setFabOpen(false)} onPick={handleCompose} />
-
-      <WorkerIntroSheet
-        visible={introOpen}
-        onClose={() => setIntroOpen(false)}
-        onSaved={() => {
-          setFeedMode('workers');
-          setTab('jobs');
-        }}
-      />
 
       {/* 공고 등록 전체 화면 */}
       {composeJob ? (
@@ -282,7 +240,7 @@ function Root() {
               hitSlop={8}
               style={styles.composeClose}
             >
-              <Ionicons name="close" size={22} color="#FFFFFF" />
+              <Ionicons name="close" size={22} color={color.ink} />
             </Pressable>
             <View style={{ flex: 1 }}>
               <Text style={styles.composeHeaderTitle}>현장 공고 올리기</Text>
@@ -299,10 +257,12 @@ function Root() {
         onOpenJob={openJobFromNotification}
       />
 
+      <LoginSheet visible={!!loginPrompt} notice={loginPrompt?.message} onClose={closeLoginPrompt} />
+
       {toast ? (
         <View style={[styles.toastWrap, { bottom: insets.bottom + 96 }]} pointerEvents="none">
           <View style={styles.toast}>
-            <Ionicons name="checkmark-circle" size={15} color="#7CE3B8" />
+            <Ionicons name="checkmark-circle" size={15} color="#FFB37A" />
             <Text style={styles.toastText}>{toast}</Text>
           </View>
         </View>
@@ -324,88 +284,105 @@ export default function App() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.bg },
 
-  splash: { flex: 1, backgroundColor: color.brand, alignItems: 'center', justifyContent: 'center', gap: 4 },
+  splash: { flex: 1, backgroundColor: color.bg, alignItems: 'center', justifyContent: 'center', gap: 4 },
   splashLogo: {
-    width: 54,
-    height: 54,
-    borderRadius: 18,
+    width: 58,
+    height: 58,
+    borderRadius: 19,
     backgroundColor: color.accent,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 8,
   },
-  splashBrand: { fontSize: 24, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.6 },
-  splashTag: { fontSize: 11.5, fontWeight: '600', color: '#9FB0C7' },
+  splashBrand: { fontSize: 26, fontWeight: '800', color: color.ink, letterSpacing: -0.6 },
+  splashTag: { fontSize: 11.5, fontWeight: '600', color: color.inkSoft },
 
   header: {
-    backgroundColor: color.brand,
+    backgroundColor: color.bg,
     paddingHorizontal: space.x4,
     paddingBottom: space.x3,
-    borderBottomLeftRadius: radius.xl,
-    borderBottomRightRadius: radius.xl,
+    gap: 10,
   },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   logo: {
-    width: 26,
-    height: 26,
-    borderRadius: 8,
+    width: 30,
+    height: 30,
+    borderRadius: 10,
     backgroundColor: color.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  brand: { fontSize: 16, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.3 },
-  betaTag: {
-    backgroundColor: 'rgba(255,255,255,0.14)',
-    borderRadius: 4,
-    paddingHorizontal: 5,
-    paddingVertical: 2,
-  },
-  betaText: { fontSize: 8.5, fontWeight: '800', color: '#C9D6E8', letterSpacing: 0.4 },
+  brand: { fontSize: 19, fontWeight: '800', color: color.ink, letterSpacing: -0.4 },
   roleTag: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
-    backgroundColor: 'rgba(240,90,34,0.22)',
+    backgroundColor: color.brandSoft,
+    borderWidth: 1,
+    borderColor: '#FFD9C2',
     borderRadius: 5,
     paddingHorizontal: 6,
     paddingVertical: 2.5,
     marginLeft: 2,
   },
-  roleTagText: { fontSize: 9, fontWeight: '800', color: '#FFD9C7' },
+  roleTagText: { fontSize: 9, fontWeight: '800', color: color.accentDark },
   guestTag: {
-    backgroundColor: 'rgba(255,255,255,0.14)',
+    backgroundColor: color.surfaceSunken,
     borderRadius: 5,
     paddingHorizontal: 6,
     paddingVertical: 2.5,
     marginLeft: 2,
   },
-  guestTagText: { fontSize: 9, fontWeight: '800', color: '#C9D6E8' },
+  guestTagText: { fontSize: 9, fontWeight: '800', color: color.inkSoft },
   bell: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: 'rgba(255,255,255,0.12)',
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: color.surface,
+    borderWidth: 1,
+    borderColor: color.line,
     alignItems: 'center',
     justifyContent: 'center',
   },
   bellCount: {
     position: 'absolute',
-    top: 3,
-    right: 2,
+    top: 2,
+    right: 1,
     minWidth: 15,
     height: 15,
     borderRadius: 8,
     paddingHorizontal: 3,
     backgroundColor: color.accent,
     borderWidth: 1.5,
-    borderColor: color.brand,
+    borderColor: color.bg,
     alignItems: 'center',
     justifyContent: 'center',
   },
   bellCountText: { fontSize: 8.5, fontWeight: '800', color: '#FFFFFF' },
-  titleRow: { flexDirection: 'row', alignItems: 'flex-end', marginTop: space.x3 },
-  title: { fontSize: 23, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.6 },
-  caption: { ...font.tiny, color: '#9FB0C7', fontWeight: '600', marginTop: 2 },
+
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    height: 44,
+    backgroundColor: color.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: color.line,
+    paddingHorizontal: 13,
+    ...shadow.card,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: color.ink,
+    paddingVertical: 0,
+  } as object,
+
+  titleRow: { flexDirection: 'row', alignItems: 'flex-end', marginTop: 2 },
+  title: { fontSize: 22, fontWeight: '800', color: color.ink, letterSpacing: -0.6 },
+  caption: { ...font.tiny, color: color.inkSoft, fontWeight: '600', marginTop: 2 },
 
   screenArea: { flex: 1 },
   screen: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
@@ -413,62 +390,48 @@ const styles = StyleSheet.create({
   fab: {
     position: 'absolute',
     right: space.x4,
-    width: 54,
-    height: 54,
-    borderRadius: 27,
-    backgroundColor: color.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...shadow.sheet,
-  },
-
-  composeRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 11,
-    backgroundColor: color.surfaceAlt,
-    borderRadius: radius.md,
-    borderWidth: 1,
-    borderColor: color.line,
-    paddingHorizontal: space.x3,
-    paddingVertical: 12,
+    gap: 3,
+    height: 46,
+    paddingLeft: 11,
+    paddingRight: 16,
+    borderRadius: radius.pill,
+    backgroundColor: color.accent,
+    ...shadow.fab,
   },
-  composeIcon: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  composeTitle: { fontSize: 13.5, fontWeight: '800', color: color.ink },
-  composeCaption: { fontSize: 10.5, lineHeight: 15, fontWeight: '600', color: color.muted },
+  fabText: { fontSize: 13.5, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.2 },
 
   composeScreen: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: color.bg },
   composeHeader: {
-    backgroundColor: color.brand,
+    backgroundColor: color.bg,
     paddingHorizontal: space.x4,
     paddingBottom: space.x3,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: color.line,
   },
   composeClose: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: 'rgba(255,255,255,0.12)',
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: color.surface,
+    borderWidth: 1,
+    borderColor: color.line,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  composeHeaderTitle: { fontSize: 17, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.3 },
-  composeHeaderSub: { fontSize: 10.5, fontWeight: '600', color: '#9FB0C7', marginTop: 2 },
+  composeHeaderTitle: { fontSize: 17, fontWeight: '800', color: color.ink, letterSpacing: -0.3 },
+  composeHeaderSub: { fontSize: 10.5, fontWeight: '600', color: color.inkSoft, marginTop: 2 },
 
   toastWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center', paddingHorizontal: 20 },
   toast: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 7,
-    backgroundColor: 'rgba(13,22,38,0.94)',
+    backgroundColor: 'rgba(31,36,43,0.94)',
     borderRadius: radius.pill,
     paddingHorizontal: 14,
     paddingVertical: 10,

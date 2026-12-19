@@ -40,6 +40,7 @@ const REGIONS: Region[] = [
   '제주',
 ];
 const ROLES: TradeRole[] = ['기공', '준기공', '조공'];
+const MEMO_CHIPS: TradeFilter[] = ['전체', ...TRADES.map((trade) => trade.key)];
 
 type SortKey = 'recent' | 'pay';
 
@@ -101,7 +102,7 @@ function ModeSwitch({
             <Ionicons name={item.icon} size={15} color={active ? '#FFFFFF' : color.inkSoft} />
             <Text style={[styles.modeLabel, active && styles.modeLabelActive]}>{item.label}</Text>
             <View style={[styles.modeCount, active && styles.modeCountActive]}>
-              <Text style={[styles.modeCountText, active && { color: color.brand }]}>{item.count}</Text>
+              <Text style={[styles.modeCountText, active && { color: color.accentDark }]}>{item.count}</Text>
             </View>
           </Pressable>
         );
@@ -155,8 +156,10 @@ export function JobsScreen({
     showToast,
     feedTrade,
     setFeedTrade,
+    feedQuery,
     guest,
     account,
+    requestLogin,
     workerIntros,
     myWorkerIntro,
     feedMode,
@@ -175,7 +178,6 @@ export function JobsScreen({
   const [role, setRole] = useState<TradeRole | '전체'>('전체');
   const [urgentOnly, setUrgentOnly] = useState(false);
   const [sort, setSort] = useState<SortKey>('recent');
-  const [tradeSheet, setTradeSheet] = useState(false);
   const [regionSheet, setRegionSheet] = useState(false);
   const [roleSheet, setRoleSheet] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -198,28 +200,25 @@ export function JobsScreen({
 
   const isWorkers = feedMode === 'workers';
 
-  const tradeCounts = useMemo(() => {
-    const counts: Record<string, number> = { 전체: isWorkers ? workerIntros.length : jobs.length };
-    TRADES.forEach((trade) => {
-      counts[trade.key] = isWorkers
-        ? workerIntros.filter((worker) => worker.trades.includes(trade.key)).length
-        : jobs.filter((job) => job.trade === trade.key).length;
+  const tradeJobs = useMemo(() => {
+    const q = feedQuery.trim().toLowerCase();
+    return jobs.filter((job) => {
+      if (feedTrade !== '전체' && job.trade !== feedTrade) return false;
+      if (!q) return true;
+      const hay = `${job.title} ${job.trade} ${job.region} ${job.district} ${job.contractor} ${job.workTypes.join(' ')} ${job.tileSpec} ${job.memo}`.toLowerCase();
+      return hay.includes(q);
     });
-    return counts;
-  }, [jobs, workerIntros, isWorkers]);
+  }, [jobs, feedTrade, feedQuery]);
 
-  const tradeJobs = useMemo(
-    () => (feedTrade === '전체' ? jobs : jobs.filter((job) => job.trade === feedTrade)),
-    [jobs, feedTrade],
-  );
-
-  const tradeWorkers = useMemo(
-    () =>
-      feedTrade === '전체'
-        ? workerIntros
-        : workerIntros.filter((worker) => worker.trades.includes(feedTrade)),
-    [workerIntros, feedTrade],
-  );
+  const tradeWorkers = useMemo(() => {
+    const q = feedQuery.trim().toLowerCase();
+    return workerIntros.filter((worker) => {
+      if (feedTrade !== '전체' && !worker.trades.includes(feedTrade)) return false;
+      if (!q) return true;
+      const hay = `${worker.name} ${worker.grade} ${worker.trades.join(' ')} ${worker.regions.join(' ')} ${worker.headline} ${worker.skills.join(' ')} ${worker.tools.join(' ')}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [workerIntros, feedTrade, feedQuery]);
 
   const filtered = useMemo(() => {
     const list = tradeJobs.filter((job) => {
@@ -289,7 +288,7 @@ export function JobsScreen({
   const handleApply = () => {
     if (!selected) return;
     if (guest) {
-      showToast('둘러보기 중에는 지원할 수 없어요. 로그인 후 이용해 주세요.');
+      requestLogin('일감에 지원하려면 로그인이 필요해요.');
       return;
     }
     const next = toggleApply(selected.id);
@@ -302,7 +301,7 @@ export function JobsScreen({
 
   const handleRequestWorker = (worker: WorkerIntro) => {
     if (guest) {
-      showToast('둘러보기 중에는 섭외 요청을 보낼 수 없어요. 로그인 후 이용해 주세요.');
+      requestLogin('기술자에게 섭외를 요청하려면 로그인이 필요해요.');
       return;
     }
     if (isMyWorkerIntro(worker)) {
@@ -318,7 +317,7 @@ export function JobsScreen({
   };
 
   const availableNowCount = tradeWorkers.filter((worker) => worker.availableFrom <= today).length;
-  const canWriteIntro = !!account && account.role === 'technician';
+  const canWriteIntro = !account || account.role === 'technician';
   /** 내 오늘·내일 긴급 출역 스위치 */
   const toggleUrgent = (key: 'urgentToday' | 'urgentTomorrow') => {
     if (!myWorkerIntro) return;
@@ -336,20 +335,6 @@ export function JobsScreen({
     );
   };
 
-  const tradeOptions = useMemo(
-    () => [
-      { value: '전체' as TradeFilter, label: '전체 공정', count: tradeCounts['전체'] ?? 0, icon: 'apps-outline' as const },
-      ...TRADES.map((trade) => ({
-        value: trade.key as TradeFilter,
-        label: trade.key,
-        caption: trade.tagline,
-        count: tradeCounts[trade.key] ?? 0,
-        icon: trade.icon,
-      })),
-    ],
-    [tradeCounts],
-  );
-
   const regionOptions = useMemo(
     () => [
       { value: '전체' as Region | '전체', label: '전체 지역', count: regionCounts['전체'] ?? 0, icon: 'map-outline' as const },
@@ -361,6 +346,8 @@ export function JobsScreen({
     ],
     [regionCounts],
   );
+
+  const tradeChipKeys: TradeFilter[] = MEMO_CHIPS;
 
   return (
     <View style={{ flex: 1 }}>
@@ -376,14 +363,41 @@ export function JobsScreen({
           onChange={changeMode}
         />
 
+        {/* 공정 칩 가로 스크롤 */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ marginHorizontal: -space.x4 }}
+          contentContainerStyle={styles.tradeChips}
+        >
+          {tradeChipKeys.map((key) => {
+            const active = feedTrade === key;
+            const trade = key === '전체' ? null : getTrade(key);
+            return (
+              <Pressable
+                key={key}
+                testID={key === '전체' ? 'filter-trade-all' : `trade-chip-${key}`}
+                onPress={() => changeTrade(key)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={`${key} 공정`}
+                style={({ pressed }) => [
+                  styles.tradeChip,
+                  active && styles.tradeChipActive,
+                  pressed && { opacity: 0.8 },
+                ]}
+              >
+                {trade ? (
+                  <Ionicons name={trade.icon} size={12} color={active ? '#FFFFFF' : color.inkSoft} />
+                ) : null}
+                <Text style={[styles.tradeChipText, active && styles.tradeChipTextActive]}>{key}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+
         {/* 한 줄 컴팩트 필터 바 */}
         <View style={styles.filterBar}>
-          <FilterPill
-            testID="filter-trade"
-            label={feedTrade === '전체' ? '전체 공정' : feedTrade}
-            active={feedTrade !== '전체'}
-            onPress={() => setTradeSheet(true)}
-          />
           <FilterPill
             testID="filter-region"
             label={region === '전체' ? '지역' : region}
@@ -430,7 +444,7 @@ export function JobsScreen({
               accessibilityLabel="긴급 펑크 자동 매칭 열기"
               style={({ pressed }) => [styles.urgentMatchPill, pressed && { opacity: 0.85 }]}
             >
-              <Ionicons name="flash" size={12} color="#16233A" />
+              <Ionicons name="flash" size={12} color={color.accentDark} />
               <Text style={styles.urgentMatchText}>긴급 매칭</Text>
             </Pressable>
           ) : (
@@ -455,7 +469,13 @@ export function JobsScreen({
           <>
             {canWriteIntro ? (
               <Pressable
-                onPress={() => setIntroOpen(true)}
+                onPress={() => {
+                  if (!account) {
+                    requestLogin('구직 자기소개를 올리려면 로그인이 필요해요.');
+                    return;
+                  }
+                  setIntroOpen(true);
+                }}
                 accessibilityRole="button"
                 accessibilityLabel={myWorkerIntro ? '내 구직 자기소개 수정' : '내 구직 자기소개 등록'}
                 style={({ pressed }) => [styles.myIntroCard, pressed && { opacity: 0.85 }]}
@@ -676,16 +696,6 @@ export function JobsScreen({
       </ScrollView>
 
       <OptionSheet
-        visible={tradeSheet}
-        onClose={() => setTradeSheet(false)}
-        title="공정 선택"
-        subtitle={isWorkers ? '찾고 싶은 기술자의 공정' : '일감이 있는 공정'}
-        options={tradeOptions}
-        value={feedTrade}
-        onChange={changeTrade}
-      />
-
-      <OptionSheet
         visible={regionSheet}
         onClose={() => setRegionSheet(false)}
         title="지역 선택"
@@ -716,8 +726,25 @@ export function JobsScreen({
         applied={selected ? isApplied(selected.id) : false}
         onClose={() => setSelectedId(null)}
         onToggleApply={handleApply}
-        onReport={() => setReportOpen(true)}
+        onReport={() => {
+          if (guest) {
+            requestLogin('신고하려면 로그인이 필요해요.');
+            return;
+          }
+          setReportOpen(true);
+        }}
+        onViewContact={() => {
+          if (guest) {
+            requestLogin('연락처를 보려면 로그인이 필요해요.');
+            return;
+          }
+          showToast('연락처는 채용 확정 후 서로에게 공개돼요.');
+        }}
         onBlock={() => {
+          if (guest) {
+            requestLogin('차단하려면 로그인이 필요해요.');
+            return;
+          }
           if (!selected?.authorId) {
             showToast('작성자 계정을 찾을 수 없어 차단할 수 없어요.');
             return;
@@ -794,8 +821,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  modeCountActive: { backgroundColor: '#F7F8FA' },
+  modeCountActive: { backgroundColor: '#FFFFFF' },
   modeCountText: { fontSize: 9.5, fontWeight: '800', color: color.inkSoft },
+
+  tradeChips: { paddingHorizontal: space.x4, gap: 6, paddingVertical: 2 },
+  tradeChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    height: 34,
+    paddingHorizontal: 13,
+    borderRadius: radius.pill,
+    backgroundColor: color.surface,
+    borderWidth: 1,
+    borderColor: color.line,
+  },
+  tradeChipActive: { backgroundColor: color.accent, borderColor: color.accent },
+  tradeChipText: { fontSize: 12.5, fontWeight: '700', color: color.inkSoft },
+  tradeChipTextActive: { color: '#FFFFFF', fontWeight: '800' },
 
   filterBar: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   filterPill: {
@@ -833,9 +876,11 @@ const styles = StyleSheet.create({
     height: 30,
     paddingHorizontal: 9,
     borderRadius: radius.pill,
-    backgroundColor: '#FFD9C7',
+    backgroundColor: color.accentSoft,
+    borderWidth: 1,
+    borderColor: '#FFD9C2',
   },
-  urgentMatchText: { fontSize: 11, fontWeight: '800', color: '#16233A' },
+  urgentMatchText: { fontSize: 11, fontWeight: '800', color: color.accentDark },
   availableToggle: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -913,8 +958,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  myIntroTitle: { fontSize: 12.5, fontWeight: '800', color: '#8A3A16' },
-  myIntroText: { fontSize: 11, lineHeight: 16, fontWeight: '600', color: '#A25A34' },
+  myIntroTitle: { fontSize: 12.5, fontWeight: '800', color: '#7A3600' },
+  myIntroText: { fontSize: 11, lineHeight: 16, fontWeight: '600', color: '#96502A' },
   myIntroCta: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   myIntroCtaText: { fontSize: 11.5, fontWeight: '800', color: color.accentDark },
 

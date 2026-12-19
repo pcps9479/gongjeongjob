@@ -38,7 +38,7 @@ function statusOf(entries: ShiftEntry[]): ShiftStatus {
 }
 
 export function ShiftCalendarScreen() {
-  const { shifts, saveShift, deleteShift, togglePaid, showToast, myAvailableDates, isDateOpen, toggleAvailableDate, sessionUserId } =
+  const { shifts, saveShift, deleteShift, togglePaid, showToast, myAvailableDates, isDateOpen, toggleAvailableDate, sessionUserId, requireLogin } =
     useApp();
   const today = todayISO();
   const todayDate = parseISO(today);
@@ -103,11 +103,13 @@ export function ShiftCalendarScreen() {
   };
 
   const openAdd = () => {
+    if (!requireLogin('공수달력을 저장하려면 로그인이 필요해요.')) return;
     setEditingEntry(null);
     setEditorOpen(true);
   };
 
   const openEdit = (entry: ShiftEntry) => {
+    if (!requireLogin('공수달력을 수정하려면 로그인이 필요해요.')) return;
     setEditingEntry(entry);
     setEditorOpen(true);
   };
@@ -127,6 +129,22 @@ export function ShiftCalendarScreen() {
   return (
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        {!sessionUserId ? (
+          <Pressable
+            onPress={() => requireLogin('로그인하면 내 출역 기록과 미수금 정산을 저장할 수 있어요.')}
+            accessibilityRole="button"
+            accessibilityLabel="로그인하고 내 공수달력 쓰기"
+            style={({ pressed }) => [styles.guestNotice, pressed && { opacity: 0.85 }]}
+          >
+            <View style={styles.guestNoticeIcon}>
+              <Ionicons name="lock-closed" size={13} color={color.accentDark} />
+            </View>
+            <Text style={styles.guestNoticeText}>
+              지금은 둘러보기 예시예요. 로그인하면 내 출역 기록이 저장돼요.
+            </Text>
+            <Text style={styles.guestNoticeCta}>로그인</Text>
+          </Pressable>
+        ) : null}
         {/* 월 요약 */}
         <View style={styles.summaryCard}>
           <View style={styles.summaryTop}>
@@ -177,7 +195,7 @@ export function ShiftCalendarScreen() {
             ) : (
               tradeSummary.map(([kind, shiftSum]) => (
                 <View key={kind} style={styles.tradePill}>
-                  <Ionicons name={getTrade(kind).icon} size={10} color="#D7E1EF" />
+                  <Ionicons name={getTrade(kind).icon} size={10} color="#FFF1E5" />
                   <Text style={styles.tradePillText}>
                     {kind} {Number.isInteger(shiftSum) ? shiftSum : shiftSum.toFixed(1)}
                   </Text>
@@ -477,6 +495,7 @@ export function ShiftCalendarScreen() {
 
                       <Pressable
                         onPress={() => {
+                          if (!requireLogin('공수달력 정산을 저장하려면 로그인이 필요해요.')) return;
                           togglePaid(entry.id);
                           showToast(entry.paid ? '미수령으로 바꿨어요.' : '수령 완료로 체크했어요.');
                         }}
@@ -511,6 +530,7 @@ export function ShiftCalendarScreen() {
                       </Pressable>
                       <Pressable
                         onPress={() => {
+                          if (!requireLogin('공수달력을 삭제하려면 로그인이 필요해요.')) return;
                           deleteShift(entry.id);
                           showToast('공수를 삭제했어요.');
                         }}
@@ -573,6 +593,28 @@ export function ShiftCalendarScreen() {
 const styles = StyleSheet.create({
   content: { paddingHorizontal: space.x4, paddingBottom: 130, gap: space.x3 },
 
+  guestNotice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: color.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: '#FFD9C2',
+    paddingHorizontal: space.x3,
+    paddingVertical: 10,
+  },
+  guestNoticeIcon: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: color.accentSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  guestNoticeText: { flex: 1, fontSize: 11.5, lineHeight: 16, fontWeight: '700', color: color.ink },
+  guestNoticeCta: { fontSize: 11.5, fontWeight: '800', color: color.accentDark },
+
   summaryCard: {
     backgroundColor: color.brand,
     borderRadius: radius.lg,
@@ -581,18 +623,18 @@ const styles = StyleSheet.create({
     marginTop: space.x1,
   },
   summaryTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
-  summaryLabel: { fontSize: 12, fontWeight: '700', color: '#B9C6DA' },
+  summaryLabel: { fontSize: 12, fontWeight: '700', color: '#FFE2CC' },
   summaryShiftRow: { flexDirection: 'row', alignItems: 'baseline', gap: 4, marginTop: 2 },
   summaryShift: { fontSize: 34, fontWeight: '800', color: '#FFFFFF', letterSpacing: -1.2 },
-  summaryShiftUnit: { fontSize: 15, fontWeight: '700', color: '#D7E1EF' },
+  summaryShiftUnit: { fontSize: 15, fontWeight: '700', color: '#FFF1E5' },
   summaryRight: { alignItems: 'flex-end', gap: 3 },
-  summaryRightLabel: { fontSize: 11, fontWeight: '700', color: '#B9C6DA' },
+  summaryRightLabel: { fontSize: 11, fontWeight: '700', color: '#FFE2CC' },
   summaryRightValue: { fontSize: 16, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.4 },
   dividerLight: { height: 1, backgroundColor: 'rgba(255,255,255,0.12)' },
   summaryStats: { flexDirection: 'row', alignItems: 'center' },
   summaryStat: { flex: 1, gap: 3 },
   statDivider: { width: 1, height: 26, backgroundColor: 'rgba(255,255,255,0.12)', marginHorizontal: 8 },
-  statLabel: { fontSize: 10.5, fontWeight: '700', color: '#9FB0C7' },
+  statLabel: { fontSize: 10.5, fontWeight: '700', color: '#FFE2CC' },
   statValue: { fontSize: 13, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.3 },
   progressTrack: {
     height: 5,
@@ -601,7 +643,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   progressFill: { height: 5, borderRadius: 3, backgroundColor: '#4ADE9E' },
-  progressCaption: { fontSize: 10.5, fontWeight: '600', color: '#9FB0C7' },
+  progressCaption: { fontSize: 10.5, fontWeight: '600', color: '#FFE2CC' },
   tradeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 2 },
   tradePill: {
     flexDirection: 'row',
@@ -612,8 +654,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
-  tradePillText: { fontSize: 10, fontWeight: '800', color: '#E4ECF8' },
-  tradeEmpty: { fontSize: 10, fontWeight: '600', color: '#9FB0C7' },
+  tradePillText: { fontSize: 10, fontWeight: '800', color: '#FFF3E8' },
+  tradeEmpty: { fontSize: 10, fontWeight: '600', color: '#FFE2CC' },
 
   reverseCard: {
     backgroundColor: color.surface,

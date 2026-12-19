@@ -197,6 +197,7 @@ const styles = StyleSheet.create({
     width: 36,
     height: 36,
     borderRadius: 18,
+    backgroundColor: color.accent,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -225,7 +226,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   payTypeText: { fontSize: 9.5, fontWeight: '800', color: color.accentDark },
-  payValue: { fontSize: 15.5, fontWeight: '800', color: color.ink, letterSpacing: -0.3 },
+  payValue: { fontSize: 16, fontWeight: '800', color: color.brandDeep, letterSpacing: -0.3 },
   headlineInline: { flex: 1, fontSize: 10.5, fontWeight: '600', color: color.muted },
 
   trustRow: {

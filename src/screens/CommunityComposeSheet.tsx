@@ -17,7 +17,7 @@ export function CommunityComposeSheet({
   onClose: () => void;
   initialTrade?: TradeKind;
 }) {
-  const { addCommunityPost, guest, showToast } = useApp();
+  const { addCommunityPost, guest, requestLogin, showToast } = useApp();
   const [trade, setTrade] = useState<TradeKind>(initialTrade);
   const [category, setCategory] = useState<CommunityCategory>('시공 질문');
   const [title, setTitle] = useState('');
@@ -25,7 +25,7 @@ export function CommunityComposeSheet({
 
   const submit = () => {
     if (guest) {
-      showToast('둘러보기 중에는 글을 쓸 수 없어요. 로그인 후 이용해 주세요.');
+      requestLogin('커뮤니티에 글을 쓰려면 로그인이 필요해요.');
       return;
     }
     if (title.trim().length < 2) {

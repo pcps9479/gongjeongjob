@@ -104,6 +104,7 @@ export function PostJobScreen({
     profile,
     account,
     guest,
+    requestLogin,
     addJob,
     showToast,
     setFeedTrade,
@@ -192,7 +193,7 @@ export function PostJobScreen({
 
   const submit = () => {
     if (guest) {
-      showToast('둘러보기 중에는 공고를 등록할 수 없어요. 로그인 후 이용해 주세요.');
+      requestLogin('일감을 올리려면 로그인이 필요해요.');
       return;
     }
     const nextErrors: Errors = {};
@@ -363,7 +364,7 @@ export function PostJobScreen({
                 ) : (
                   <View style={styles.emptyCard}>
                     <View style={styles.emptyIcon}>
-                      <Ionicons name="person-add" size={22} color={color.brand} />
+                      <Ionicons name="person-add" size={22} color={color.accentDark} />
                     </View>
                     <Text style={styles.emptyTitle}>아직 올린 자기소개가 없어요</Text>
                     <Text style={styles.emptyText}>
@@ -450,7 +451,7 @@ export function PostJobScreen({
           style={({ pressed }) => [styles.urgentEntry, pressed && { opacity: 0.9 }]}
         >
           <View style={styles.urgentEntryIcon}>
-            <Ionicons name="flash" size={15} color="#16233A" />
+            <Ionicons name="flash" size={15} color={color.accentDark} />
           </View>
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={styles.urgentEntryTitle}>오늘 사람이 빠졌나요? 긴급 펑크 자동 매칭</Text>
@@ -458,7 +459,7 @@ export function PostJobScreen({
               공고를 올리지 않고 조건만 골라 지금 출역 가능한 기술자에게 바로 알림을 보내요.
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={15} color="#9FB0C7" />
+          <Ionicons name="chevron-forward" size={15} color="#FFE2CC" />
         </Pressable>
 
         <Section title="모집 공정" required caption="공정을 바꾸면 아래 입력 항목과 단가 기준이 함께 전환됩니다">
@@ -833,7 +834,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   urgentEntryTitle: { fontSize: 12.5, fontWeight: '800', color: '#FFFFFF' },
-  urgentEntrySub: { fontSize: 10, lineHeight: 14, fontWeight: '600', color: '#9FB0C7' },
+  urgentEntrySub: { fontSize: 10, lineHeight: 14, fontWeight: '600', color: '#FFE2CC' },
 
   modeSwitch: {
     flexDirection: 'row',
@@ -864,7 +865,7 @@ const styles = StyleSheet.create({
   },
   introKicker: { fontSize: 10.5, fontWeight: '800', color: '#FFB98F', letterSpacing: 0.2 },
   introTitle: { fontSize: 19, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.4 },
-  introBody: { fontSize: 11.5, lineHeight: 18, fontWeight: '600', color: '#C9D6E8' },
+  introBody: { fontSize: 11.5, lineHeight: 18, fontWeight: '600', color: '#FFE6D2' },
 
   previewCard: {
     backgroundColor: color.surface,
@@ -954,7 +955,7 @@ const styles = StyleSheet.create({
     padding: space.x3,
     marginTop: space.x1,
   },
-  introText: { flex: 1, fontSize: 11.5, lineHeight: 17, color: '#8A3A16', fontWeight: '600' },
+  introText: { flex: 1, fontSize: 11.5, lineHeight: 17, color: '#7A3600', fontWeight: '600' },
 
   section: {
     backgroundColor: color.surface,
@@ -1002,7 +1003,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 6,
   },
-  tradeHintText: { flex: 1, fontSize: 10.5, fontWeight: '700', color: color.brand },
+  tradeHintText: { flex: 1, fontSize: 10.5, fontWeight: '700', color: color.accentDark },
 
   input: {
     backgroundColor: color.surfaceAlt,

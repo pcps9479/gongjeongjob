@@ -26,7 +26,7 @@ const MARKET_ICON: Record<MarketCategory, React.ComponentProps<typeof Ionicons>[
 };
 
 export function MarketDetailSheet({ listing, onClose }: { listing: MarketListing | null; onClose: () => void }) {
-  const { guest, showToast, updateMarketStatus, account, profile } = useApp();
+  const { guest, showToast, requestLogin, updateMarketStatus, account, profile } = useApp();
   const [panelOpen, setPanelOpen] = useState(false);
   const [requested, setRequested] = useState(false);
   const [message, setMessage] = useState('');
@@ -46,7 +46,7 @@ export function MarketDetailSheet({ listing, onClose }: { listing: MarketListing
   const sendRequest = () => {
     if (!listing) return;
     if (guest) {
-      showToast('둘러보기 중에는 연락 요청을 보낼 수 없어요. 로그인 후 이용해 주세요.');
+      requestLogin('판매자에게 연락을 요청하려면 로그인이 필요해요.');
       return;
     }
     if (listing.isMine) {

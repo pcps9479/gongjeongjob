@@ -1,32 +1,32 @@
 {
   "expo": {
-    "name": "공정잡",
+    "name": "일소장",
     "slug": "tile-job-app",
-    "version": "1.7.0",
+    "version": "1.8.0",
     "orientation": "portrait",
     "scheme": "gongjeongjob",
     "userInterfaceStyle": "light",
-    "backgroundColor": "#F2F4F7",
+    "backgroundColor": "#FFF5EB",
     "icon": "./assets/icon.png",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.gongjeongjob.app",
+      "bundleIdentifier": "com.ilsojang.app",
       "infoPlist": {
-        "CFBundleDisplayName": "공정잡"
+        "CFBundleDisplayName": "일소장"
       }
     },
     "android": {
-      "package": "com.gongjeongjob.app",
+      "package": "com.ilsojang.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#16233A"
+        "backgroundColor": "#FF6B00"
       }
     },
     "web": {
       "bundler": "metro",
       "output": "single",
-      "name": "공정잡",
-      "shortName": "공정잡",
+      "name": "일소장",
+      "shortName": "일소장",
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
@@ -37,18 +37,18 @@
           "image": "./assets/adaptive-icon.png",
           "imageWidth": 220,
           "resizeMode": "contain",
-          "backgroundColor": "#16233A"
+          "backgroundColor": "#FF6B00"
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "공정잡에서 시공 사진과 장터 물건 사진을 올리려면 사진 접근 권한이 필요합니다."
+          "photosPermission": "일소장에서 시공 사진과 장터 물건 사진을 올리려면 사진 접근 권한이 필요합니다."
         }
       ]
     ],
     "extra": {
-      "appNameKo": "공정잡",
+      "appNameKo": "일소장",
       "tagline": "공정별 인테리어 구인구직"
     },
     "experiments": {

@@ -83,7 +83,7 @@ export function UrgentMatchSheet({
   onClose: () => void;
   defaultTrade?: TradeKind;
 }) {
-  const { workerIntros, guest, addNotification, showToast } = useApp();
+  const { workerIntros, guest, requestLogin, addNotification, showToast } = useApp();
   const today = todayISO();
 
   const [conditions, setConditions] = useState<UrgentMatchConditions>({
@@ -141,7 +141,7 @@ export function UrgentMatchSheet({
 
   const send = () => {
     if (guest) {
-      showToast('둘러보기 중에는 긴급 매칭 알림을 보낼 수 없어요. 로그인 후 이용해 주세요.');
+      requestLogin('긴급 매칭 알림을 보내려면 로그인이 필요해요.');
       return;
     }
     if (!matched.length) {
@@ -478,11 +478,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.x4,
     paddingVertical: space.x3,
   },
-  countKicker: { fontSize: 11, fontWeight: '700', color: '#9FB0C7' },
+  countKicker: { fontSize: 11, fontWeight: '700', color: '#FFE2CC' },
   countRow: { flexDirection: 'row', alignItems: 'baseline', gap: 3 },
   countValue: { fontSize: 28, fontWeight: '800', color: '#FFFFFF', letterSpacing: -0.8 },
-  countUnit: { fontSize: 13, fontWeight: '800', color: '#C9D6E8' },
-  countSub: { fontSize: 10.5, fontWeight: '600', color: '#9FB0C7' },
+  countUnit: { fontSize: 13, fontWeight: '800', color: '#FFF1E5' },
+  countSub: { fontSize: 10.5, fontWeight: '600', color: '#FFE2CC' },
   countIcon: {
     width: 42,
     height: 42,

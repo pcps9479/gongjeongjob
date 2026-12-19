@@ -36,8 +36,8 @@ export function TabBar({
             <View style={[styles.iconWrap, active && styles.iconWrapActive]}>
               <Ionicons
                 name={active ? item.activeIcon : item.icon}
-                size={20}
-                color={active ? '#FFFFFF' : color.muted}
+                size={21}
+                color={active ? color.brand : color.muted}
               />
             </View>
             <Text style={[styles.label, active && styles.labelActive]}>{item.label}</Text>
@@ -66,7 +66,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  iconWrapActive: { backgroundColor: color.brand },
+  iconWrapActive: { backgroundColor: color.brandSoft },
   label: { fontSize: 10.5, fontWeight: '700', color: color.muted },
-  labelActive: { color: color.ink },
+  labelActive: { color: color.accentDark, fontWeight: '800' },
 });

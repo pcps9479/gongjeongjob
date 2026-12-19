@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
 
 /**
- * 공정잡 Supabase 프로젝트 (Northeast Asia · Seoul · Free)
+ * 일소장 Supabase 프로젝트 (Northeast Asia · Seoul · Free)
  * - Project URL / anon(publishable) key 는 공개되어도 되는 값입니다 (RL S 로 보호).
  * - service_role key 는 절대 앱 코드에 넣지 않습니다.
  * - 다른 프로젝트로 옮길 때는 EXPO_PUBLIC_SUPABASE_URL / EXPO_PUBLIC_SUPABASE_ANON_KEY 로 덮어쓸 수 있습니다.

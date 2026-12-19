@@ -19,8 +19,15 @@ export function NotificationSheet({
   onClose: () => void;
   onOpenJob: (jobId: string) => void;
 }) {
-  const { notifications, unreadCount, markNotificationRead, markAllNotificationsRead, guest, exitGuest, showToast } =
-    useApp();
+  const {
+    notifications,
+    unreadCount,
+    markNotificationRead,
+    markAllNotificationsRead,
+    guest,
+    requestLogin,
+    showToast,
+  } = useApp();
 
   const groups = useMemo(() => {
     const today = todayISO();
@@ -88,7 +95,7 @@ export function NotificationSheet({
           </View>
           <Text style={styles.emptyTitle}>로그인하면 알림을 받을 수 있어요</Text>
           <Text style={styles.emptyText}>지원 확정, 연락처 공개, 주변 신규 공고, 공수 정산 소식을 이곳에서 알려드려요.</Text>
-          <Button label="로그인 · 회원가입" variant="dark" size="sm" onPress={exitGuest} style={{ marginTop: 8 }} />
+          <Button label="로그인 · 회원가입" variant="dark" size="sm" onPress={() => requestLogin('로그인하면 지원 확정·연락처·정산 알림을 받을 수 있어요.')} style={{ marginTop: 8 }} />
         </View>
       ) : notifications.length === 0 ? (
         <View style={styles.empty}>

@@ -17,6 +17,7 @@ export function JobDetailSheet({
   onToggleApply,
   onReport,
   onBlock,
+  onViewContact,
 }: {
   job: JobPost | null;
   applied: boolean;
@@ -24,6 +25,7 @@ export function JobDetailSheet({
   onToggleApply: () => void;
   onReport?: () => void;
   onBlock?: () => void;
+  onViewContact?: () => void;
 }) {
   const today = todayISO();
   const trade = job ? getTrade(job.trade) : null;
@@ -196,7 +198,7 @@ export function JobDetailSheet({
             <Text style={styles.sectionTitle}>발주처</Text>
             <View style={styles.contractorCard}>
               <View style={styles.contractorAvatar}>
-                <Ionicons name="business" size={18} color={color.brand} />
+                <Ionicons name="business" size={18} color={color.accentDark} />
               </View>
               <View style={{ flex: 1, gap: 3 }}>
                 <View style={styles.contractorNameRow}>
@@ -220,6 +222,20 @@ export function JobDetailSheet({
                 </View>
               </View>
             </View>
+            {onViewContact ? (
+              <Pressable
+                testID="job-view-contact"
+                onPress={onViewContact}
+                accessibilityRole="button"
+                accessibilityLabel="발주처 연락처 보기"
+                style={({ pressed }) => [styles.contactRow, pressed && { opacity: 0.8 }]}
+              >
+                <Ionicons name="call-outline" size={14} color={color.accentDark} />
+                <Text style={styles.contactText}>연락처 보기</Text>
+                <Text style={styles.contactMasked}>010-****-**** · 확정 후 공개</Text>
+                <Ionicons name="lock-closed" size={11} color={color.muted} />
+              </Pressable>
+            ) : null}
           </View>
 
           <View style={styles.safeBox}>
@@ -272,15 +288,17 @@ export function JobDetailSheet({
 const styles = StyleSheet.create({
   badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 5 },
   payCard: {
-    backgroundColor: color.brand,
+    backgroundColor: color.accentSoft,
     borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: '#FFD9C2',
     padding: space.x4,
     gap: 6,
   },
-  payCaption: { ...font.tiny, color: '#B9C6DA', fontWeight: '700' },
+  payCaption: { ...font.tiny, color: color.accentDark, fontWeight: '800' },
   payLine: { flexDirection: 'row', alignItems: 'baseline', gap: 5 },
-  payValue: { fontSize: 30, fontWeight: '800', color: '#FFFFFF', letterSpacing: -1 },
-  payUnit: { fontSize: 14, fontWeight: '700', color: '#D7E1EF' },
+  payValue: { fontSize: 30, fontWeight: '800', color: color.brandDeep, letterSpacing: -1 },
+  payUnit: { fontSize: 14, fontWeight: '700', color: color.inkSoft },
   payMeta: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginTop: 2 },
 
   trustCard: {
@@ -357,6 +375,20 @@ const styles = StyleSheet.create({
   contractorMeta: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   contractorMetaText: { ...font.tiny, color: color.inkSoft, fontWeight: '600' },
   historyRow: { flexDirection: 'row', gap: 4, marginTop: 2 },
+  contactRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 8,
+    backgroundColor: color.surfaceAlt,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: color.line,
+    paddingHorizontal: space.x3,
+    paddingVertical: 10,
+  },
+  contactText: { fontSize: 12.5, fontWeight: '800', color: color.ink },
+  contactMasked: { flex: 1, fontSize: 11, fontWeight: '600', color: color.muted, textAlign: 'right' },
 
   safeBox: {
     backgroundColor: color.accentSoft,
@@ -371,7 +403,7 @@ const styles = StyleSheet.create({
   safeTitle: { fontSize: 13, fontWeight: '800', color: color.accentDark },
   safeLine: { flexDirection: 'row', gap: 6, alignItems: 'flex-start' },
   bullet: { width: 3, height: 3, borderRadius: 2, backgroundColor: color.accentDark, marginTop: 7 },
-  safeText: { flex: 1, fontSize: 12, lineHeight: 18, color: '#8A3A16', fontWeight: '600' },
+  safeText: { flex: 1, fontSize: 12, lineHeight: 18, color: '#7A3600', fontWeight: '600' },
 
   registered: { ...font.tiny, color: color.muted, textAlign: 'center', fontWeight: '500' },
   reportBtn: {

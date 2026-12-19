@@ -74,7 +74,7 @@ export function AdInquirySheet({ visible, onClose }: { visible: boolean; onClose
       visible={visible}
       onClose={onClose}
       title="광고 · 제휴 문의"
-      subtitle="자재몰·용달·폐기물·세무/보험 업체가 공정잡에 광고를 넣고 싶을 때 남기는 창구입니다."
+      subtitle="자재몰·용달·폐기물·세무/보험 업체가 일소장에 광고를 넣고 싶을 때 남기는 창구입니다."
       footer={
         receiptNo ? (
           <Button label="확인" size="lg" onPress={onClose} />
@@ -129,7 +129,7 @@ export function AdInquirySheet({ visible, onClose }: { visible: boolean; onClose
             {AD_PRODUCTS.map((item) => (
               <View key={item.label} style={styles.productRow}>
                 <View style={styles.productIcon}>
-                  <Ionicons name={item.icon} size={12} color={color.brand} />
+                  <Ionicons name={item.icon} size={12} color={color.accentDark} />
                 </View>
                 <Text style={styles.productLabel}>{item.label}</Text>
                 <Text style={styles.productNote}>{item.note}</Text>
@@ -208,7 +208,7 @@ export function AdInquirySheet({ visible, onClose }: { visible: boolean; onClose
             {AD_PRODUCTS.map((item) => (
               <View key={item.label} style={styles.productRow}>
                 <View style={styles.productIcon}>
-                  <Ionicons name={item.icon} size={12} color={color.brand} />
+                  <Ionicons name={item.icon} size={12} color={color.accentDark} />
                 </View>
                 <Text style={styles.productLabel}>{item.label}</Text>
                 <Text style={styles.productNote}>{item.note}</Text>

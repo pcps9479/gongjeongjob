@@ -12,7 +12,7 @@ export const TERMS_DOCS: { key: TermsKey; title: string; short: string; required
     short: '서비스 이용 조건·매칭·책임 범위',
     required: '필수',
     paragraphs: [
-      '제1조 (목적) 본 약관은 공정잡(이하 "서비스")이 인테리어 기술자와 발주처를 연결하는 구인·구직 정보 서비스를 제공함에 있어 회원과 서비스의 권리·의무를 정합니다.',
+      '제1조 (목적) 본 약관은 일소장(이하 "서비스")이 인테리어 기술자와 발주처를 연결하는 구인·구직 정보 서비스를 제공함에 있어 회원과 서비스의 권리·의무를 정합니다.',
       '제2조 (서비스의 내용) 서비스는 공정별 현장 구인 공고, 지원 및 매칭, 공수(출역) 기록과 정산 관리, 시공 포트폴리오 제공 기능을 제공합니다. 회사는 통신판매의 당사자가 아니며, 현장 근로계약은 회원과 발주처 사이에 성립합니다.',
       '제3조 (회원가입) 만 19세 이상의 기술자 및 사업자등록을 마친 발주처가 가입할 수 있습니다. 휴대폰 본인인증과 필수 정보를 입력해야 하며, 타인의 명의를 사용한 가입은 제한될 수 있습니다.',
       '제4조 (매칭과 연락처 공개) 채용이 확정되기 전까지 회원과 발주처의 연락처는 서로에게 공개되지 않습니다. 발주처가 지원자의 프로필을 확인하고 출역을 확정하면 양측에 연락처와 상세 주소가 공개됩니다.',
@@ -47,7 +47,7 @@ export const TERMS_DOCS: { key: TermsKey; title: string; short: string; required
       '2. 이용 목적 — 가까운 현장 추천, 신규 공고 알림, 출역 현장까지의 예상 이동 시간 안내.',
       '3. 보관 및 파기 — 위치정보는 서비스 제공 목적 달성 후 지체 없이 파기하며, 별도로 저장·활용하지 않습니다.',
       '4. 이용자의 권리 — 위치 권한은 언제든지 기기 설정에서 끌 수 있고, 이 경우에도 지역을 직접 선택해 공고를 볼 수 있습니다.',
-      '5. 위치정보 관리책임자 — 공정잡 안전센터(safety@gongjeongjob.kr). 본 약관은 2026년 11월 1일부터 적용됩니다.',
+      '5. 위치정보 관리책임자 — 일소장 안전센터(safety@gongjeongjob.kr). 본 약관은 2026년 11월 1일부터 적용됩니다.',
     ],
   },
 ];
@@ -74,7 +74,7 @@ export function TermsSheet({
       visible={visible}
       onClose={onClose}
       title={current.title}
-      subtitle={`공정잡 · 시행일 2026.11.01 · ${current.required} 동의 항목`}
+      subtitle={`일소장 · 시행일 2026.11.01 · ${current.required} 동의 항목`}
       footer={
         <Pressable onPress={onClose} style={styles.confirmBtn}>
           <Text style={styles.confirmText}>확인했어요</Text>

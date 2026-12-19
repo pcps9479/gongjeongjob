@@ -24,7 +24,7 @@ export function MarketComposeSheet({
   onClose: () => void;
   initialTrade?: TradeKind;
 }) {
-  const { addMarketListing, guest, showToast, uploadPhoto } = useApp();
+  const { addMarketListing, guest, requestLogin, showToast, uploadPhoto } = useApp();
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState<MarketCategory>('전동공구');
   const [trade, setTrade] = useState<TradeKind>(initialTrade);
@@ -38,7 +38,7 @@ export function MarketComposeSheet({
 
   const pickPhotos = async () => {
     if (guest) {
-      showToast('둘러보기 중에는 사진을 올릴 수 없어요. 로그인 후 이용해 주세요.');
+      requestLogin('장터에 물건을 올리려면 로그인이 필요해요.');
       return;
     }
     if (Platform.OS !== 'web') {
@@ -61,7 +61,7 @@ export function MarketComposeSheet({
 
   const submit = async () => {
     if (guest) {
-      showToast('둘러보기 중에는 장터에 글을 올릴 수 없어요. 로그인 후 이용해 주세요.');
+      requestLogin('장터에 물건을 올리려면 로그인이 필요해요.');
       return;
     }
     if (title.trim().length < 2) {

@@ -164,6 +164,8 @@ export interface AppContextValue extends LocalShape {
   shifts: ShiftEntry[];
   feedTrade: TradeFilter;
   setFeedTrade: (trade: TradeFilter) => void;
+  feedQuery: string;
+  setFeedQuery: (query: string) => void;
   feedMode: FeedMode;
   setFeedMode: (mode: FeedMode) => void;
   unreadCount: number;
@@ -198,6 +200,11 @@ export interface AppContextValue extends LocalShape {
   signOut: () => Promise<void>;
   continueAsGuest: () => void;
   exitGuest: () => void;
+  /** 비로그인 상태에서 계정이 필요한 동작을 누르면 로그인 모달을 연다 */
+  loginPrompt: { message: string } | null;
+  requestLogin: (message?: string) => void;
+  closeLoginPrompt: () => void;
+  requireLogin: (message?: string) => boolean;
   updateAccount: (patch: Partial<UserAccount>) => Promise<void>;
   markNotificationRead: (id: string) => void;
   markAllNotificationsRead: () => void;
@@ -331,7 +338,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [blockedIds, setBlockedIds] = useState<string[]>([]);
   const [blockedNames, setBlockedNames] = useState<Record<string, string>>({});
   const [feedTrade, setFeedTrade] = useState<TradeFilter>('전체');
+  const [feedQuery, setFeedQuery] = useState('');
   const [feedMode, setFeedMode] = useState<FeedMode>('jobs');
+  const [loginPrompt, setLoginPrompt] = useState<{ message: string } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const localLoaded = useRef(false);
@@ -373,7 +382,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         // 저장소를 쓸 수 없는 환경(웹 시크릿 모드 등)에서는 메모리 상태만 사용
       } finally {
         localLoaded.current = true;
-        if (mounted) setReady(true);
       }
     })();
     return () => {
@@ -496,10 +504,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let active = true;
     (async () => {
-      const { data } = await supabase.auth.getSession();
-      if (!active) return;
-      await applySession(data.session ?? null);
-      await loadPublic();
+      try {
+        const { data } = await supabase.auth.getSession();
+        if (!active) return;
+        await applySession(data.session ?? null);
+        // 로그인 벽 없이 바로 구인구직 피드로 진입 — 비로그인 방문자는 둘러보기(guest) 상태
+        if (!data.session?.user) setGuest(true);
+        await loadPublic();
+      } finally {
+        // 세션 확인이 끝날 때까지 스플래시를 유지해 로그인 화면이 잠깐 스쳐 보이지 않게 한다
+        if (active) setReady(true);
+      }
     })();
 
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -602,14 +617,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [account, profile.name],
   );
 
+  const requestLogin = useCallback((message = '로그인 후 이용할 수 있어요.') => {
+    setLoginPrompt({ message });
+  }, []);
+
+  const closeLoginPrompt = useCallback(() => setLoginPrompt(null), []);
+
   const requireLogin = useCallback(
     (message = '로그인 후 이용할 수 있어요.') => {
       if (sessionUserId) return true;
-      showToast(message);
+      setLoginPrompt({ message });
       return false;
     },
-    [sessionUserId, showToast],
+    [sessionUserId],
   );
+
+  // 로그인에 성공하면 열려 있던 로그인 모달을 자동으로 닫는다
+  useEffect(() => {
+    if (sessionUserId) setLoginPrompt(null);
+  }, [sessionUserId]);
 
   /* ── 쓰기 ── */
   const addJob = useCallback(
@@ -676,7 +702,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const toggleAvailableDate = useCallback(
     (date: string) => {
       if (!sessionUserId) {
-        showToast('로그인하면 이번 주 빈 날짜를 공개할 수 있어요.');
+        setLoginPrompt({ message: '로그인하면 이번 주 빈 날짜를 공개하고 발주처 섭외 요청을 받을 수 있어요.' });
         return;
       }
       const open = !myAvailableDates.includes(date);
@@ -1079,6 +1105,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       await AsyncStorage.removeItem(`sb-${SUPABASE_PROJECT_REF}-auth-token`).catch(() => undefined);
       setAccount(null);
       setSessionUserId(null);
+      setGuest(true);
       setLastAccount(null);
       setBlockedIds([]);
       setShifts([]);
@@ -1112,7 +1139,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     await supabase.auth.signOut().catch(() => undefined);
     setAccount(null);
     setSessionUserId(null);
-    setGuest(false);
+    setGuest(true);
+    setLoginPrompt(null);
     setNotifications([]);
     setBlockedIds([]);
     setShifts([]);
@@ -1316,6 +1344,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       unreadCount,
       feedTrade,
       setFeedTrade,
+      feedQuery,
+      setFeedQuery,
       feedMode,
       setFeedMode,
       addCommunityPost,
@@ -1348,6 +1378,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       signOut,
       continueAsGuest,
       exitGuest,
+      loginPrompt,
+      requestLogin,
+      closeLoginPrompt,
+      requireLogin,
       updateAccount,
       markNotificationRead,
       markAllNotificationsRead,
@@ -1392,6 +1426,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       visibleListings,
       unreadCount,
       feedTrade,
+      feedQuery,
       feedMode,
       addCommunityPost,
       togglePostLike,
@@ -1423,6 +1458,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       signOut,
       continueAsGuest,
       exitGuest,
+      loginPrompt,
+      requestLogin,
+      closeLoginPrompt,
+      requireLogin,
       updateAccount,
       markNotificationRead,
       markAllNotificationsRead,

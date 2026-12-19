@@ -38,7 +38,7 @@ export function TradeSwitcher({
             accessibilityLabel={`${item.label} 공정${count ? ` ${kindLabel} ${count}건` : ''}`}
             style={({ pressed }) => [styles.item, active && styles.itemActive, pressed && { opacity: 0.75 }]}
           >
-            <Ionicons name={item.icon} size={12} color={active ? '#FFB98F' : color.muted} />
+            <Ionicons name={item.icon} size={12} color={active ? '#FFFFFF' : color.muted} />
             <Text style={[styles.label, active && styles.labelActive]} numberOfLines={1}>
               {item.label}
             </Text>
@@ -72,5 +72,5 @@ const styles = StyleSheet.create({
   label: { fontSize: 12, fontWeight: '700', color: color.inkSoft },
   labelActive: { color: '#FFFFFF' },
   count: { fontSize: 9.5, fontWeight: '800', color: color.muted, marginLeft: 1 },
-  countActive: { color: '#C9D6E8' },
+  countActive: { color: '#FFE6D2' },
 });

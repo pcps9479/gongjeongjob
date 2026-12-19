@@ -17,14 +17,14 @@ const CATEGORY_TONE = {
 } as const;
 
 export function CommunityPostSheet({ post, onClose }: { post: CommunityPost | null; onClose: () => void }) {
-  const { togglePostLike, addPostComment, guest, showToast } = useApp();
+  const { togglePostLike, addPostComment, guest, requestLogin, showToast } = useApp();
   const [comment, setComment] = useState('');
   const [moderateOpen, setModerateOpen] = useState(false);
 
   const submitComment = () => {
     if (!post) return;
     if (guest) {
-      showToast('둘러보기 중에는 댓글을 쓸 수 없어요. 로그인 후 이용해 주세요.');
+      requestLogin('댓글을 쓰려면 로그인이 필요해요.');
       return;
     }
     if (comment.trim().length < 2) {
@@ -70,7 +70,13 @@ export function CommunityPostSheet({ post, onClose }: { post: CommunityPost | nu
 
           <View style={styles.actionRow}>
             <Pressable
-              onPress={() => togglePostLike(post.id)}
+              onPress={() => {
+                if (guest) {
+                  requestLogin('좋아요를 누르려면 로그인이 필요해요.');
+                  return;
+                }
+                togglePostLike(post.id);
+              }}
               accessibilityRole="button"
               accessibilityLabel="좋아요"
               style={({ pressed }) => [styles.likeBtn, post.liked && styles.likeBtnOn, pressed && { opacity: 0.7 }]}

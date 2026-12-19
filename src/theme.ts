@@ -1,26 +1,26 @@
 import { Platform, TextStyle, ViewStyle } from 'react-native';
 
-/** 타일 현장 톤: 짙은 네이비 + 안전 오렌지 + 시멘트 그레이 */
+/** 일소장 톤 (2안 · 연한 크림 틴트 + 화이트 카드 + 바이브런트 오렌지) */
 export const color = {
-  bg: '#F2F4F7',
+  bg: '#FFF5EB',
   surface: '#FFFFFF',
-  surfaceAlt: '#F7F8FA',
-  surfaceSunken: '#ECEEF2',
+  surfaceAlt: '#FFF9F3',
+  surfaceSunken: '#F9EEE3',
 
-  ink: '#101828',
-  inkSoft: '#475467',
-  muted: '#98A2B3',
+  ink: '#1F242B',
+  inkSoft: '#4B525A',
+  muted: '#8C9098',
 
-  line: '#E4E7EC',
-  lineStrong: '#D0D5DD',
+  line: '#F0E4D8',
+  lineStrong: '#E3D2C1',
 
-  brand: '#16233A',
-  brandDeep: '#0D1626',
-  brandSoft: '#E8EDF5',
+  brand: '#FF6B00',
+  brandDeep: '#D95A00',
+  brandSoft: '#FFF1E6',
 
-  accent: '#F05A22',
-  accentDark: '#C84615',
-  accentSoft: '#FFF1EA',
+  accent: '#FF6B00',
+  accentDark: '#C94F00',
+  accentSoft: '#FFF1E6',
 
   green: '#0E9F6E',
   greenSoft: '#E6F7F1',
@@ -70,35 +70,46 @@ export const font = {
 export const shadow = {
   card: Platform.select<ViewStyle>({
     ios: {
-      shadowColor: '#101828',
-      shadowOpacity: 0.06,
+      shadowColor: '#B9835A',
+      shadowOpacity: 0.12,
       shadowRadius: 12,
       shadowOffset: { width: 0, height: 4 },
     },
     android: { elevation: 2 },
-    web: { boxShadow: '0 4px 16px rgba(16,24,40,0.07)' } as ViewStyle,
+    web: { boxShadow: '0 4px 14px rgba(191,138,96,0.12)' } as ViewStyle,
     default: {},
   }) as ViewStyle,
   sheet: Platform.select<ViewStyle>({
     ios: {
-      shadowColor: '#000000',
+      shadowColor: '#3A2412',
       shadowOpacity: 0.18,
       shadowRadius: 28,
       shadowOffset: { width: 0, height: -6 },
     },
     android: { elevation: 12 },
-    web: { boxShadow: '0 -10px 40px rgba(16,24,40,0.22)' } as ViewStyle,
+    web: { boxShadow: '0 -10px 40px rgba(58,36,18,0.20)' } as ViewStyle,
     default: {},
   }) as ViewStyle,
   tabBar: Platform.select<ViewStyle>({
     ios: {
-      shadowColor: '#101828',
-      shadowOpacity: 0.08,
+      shadowColor: '#B9835A',
+      shadowOpacity: 0.10,
       shadowRadius: 16,
       shadowOffset: { width: 0, height: -2 },
     },
     android: { elevation: 8 },
-    web: { boxShadow: '0 -2px 20px rgba(16,24,40,0.08)' } as ViewStyle,
+    web: { boxShadow: '0 -2px 18px rgba(191,138,96,0.12)' } as ViewStyle,
+    default: {},
+  }) as ViewStyle,
+  fab: Platform.select<ViewStyle>({
+    ios: {
+      shadowColor: '#C94F00',
+      shadowOpacity: 0.32,
+      shadowRadius: 14,
+      shadowOffset: { width: 0, height: 6 },
+    },
+    android: { elevation: 8 },
+    web: { boxShadow: '0 8px 20px rgba(201,79,0,0.30)' } as ViewStyle,
     default: {},
   }) as ViewStyle,
 };
@@ -107,12 +118,12 @@ export const shadow = {
 export type Tone = 'accent' | 'green' | 'blue' | 'gray' | 'amber' | 'red' | 'navy' | 'purple';
 
 export const toneStyles: Record<Tone, { bg: string; fg: string; border: string }> = {
-  accent: { bg: color.accentSoft, fg: color.accentDark, border: '#FFD9C7' },
+  accent: { bg: color.accentSoft, fg: color.accentDark, border: '#FFD9C2' },
   green: { bg: color.greenSoft, fg: color.green, border: '#BFEBDC' },
   blue: { bg: color.blueSoft, fg: color.blue, border: '#CFDCFF' },
   gray: { bg: color.surfaceSunken, fg: color.inkSoft, border: color.line },
   amber: { bg: color.amberSoft, fg: color.amber, border: '#F8E0B6' },
   red: { bg: color.redSoft, fg: color.red, border: '#F7CFCB' },
-  navy: { bg: color.brandSoft, fg: color.brand, border: '#D5DDEA' },
+  navy: { bg: color.brandSoft, fg: color.accentDark, border: '#FFD9C2' },
   purple: { bg: color.purpleSoft, fg: color.purple, border: '#DED5FF' },
 };
